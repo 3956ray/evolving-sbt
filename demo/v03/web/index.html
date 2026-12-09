@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="color-scheme" content="light" />
+        <meta name="theme-color" content="#fafaf9" />
+        <meta name="description" content="使用同一张 SBT 的两项有效贡献验证入场资格，并核对公开回执。" />
+        <title>入场验证 · Proof Studio</title>
+        <link rel="icon" href="data:," />
+        <link rel="stylesheet" href="/style.css" />
+    </head>
+    <body>
+        <a class="skip" href="#main">跳到主要内容</a>
+        <header>
+            <div class="bar">
+                <a class="brand" href="/" aria-label="Proof Studio 首页">Proof Studio</a>
+                <nav class="tabs" id="navigation" aria-label="主导航">
+                    <a id="verify-nav" href="/" aria-current="page">验证</a
+                    ><a id="history-nav" href="/?view=history">记录</a>
+                </nav>
+                <div class="tools">
+                    <button
+                        type="button"
+                        id="tools-toggle"
+                        class="icon-button"
+                        aria-label="更多选项"
+                        aria-controls="tools-pop"
+                        aria-expanded="false"
+                        title="更多选项"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                            <circle cx="5" cy="12" r="1.5" />
+                            <circle cx="12" cy="12" r="1.5" />
+                            <circle cx="19" cy="12" r="1.5" />
+                        </svg>
+                    </button>
+                    <div id="tools-pop" class="popover" hidden>
+                        <button type="button" id="help">使用说明</button
+                        ><button type="button" id="full" hidden>全屏展示</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <main id="main" tabindex="-1">
+            <section class="page" id="proof" aria-labelledby="panel-title" data-phase="ready">
+                <div id="workspace">
+                    <h1 id="panel-title" tabindex="-1">入场验证</h1>
+                    <p class="lead" id="lead">请持有人用自己的钱包出示资格。</p>
+                    <div id="scan-position" hidden></div>
+                    <div class="properties">
+                        <div class="property" id="rule-row">
+                            <span class="label">入场条件</span><strong>同一张 SBT 上有两项有效贡献</strong>
+                        </div>
+                        <div class="property" id="time-row">
+                            <span class="label" id="time-label">请求有效期</span
+                            ><span class="datum" id="time-value">5 分钟</span>
+                        </div>
+                        <div id="receipt-summary" hidden></div>
+                        <button
+                            type="button"
+                            class="property disclosure-toggle"
+                            id="scope-toggle"
+                            aria-expanded="false"
+                            aria-controls="scope-details"
+                        >
+                            <span class="label">披露范围</span
+                            ><span class="disclosure-value"
+                                >查看披露详情<span class="hint"
+                                    >地址与贡献明细不随出示交易提交。</span
+                                ></span
+                            >
+                            <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="m6 8 4 4 4-4" />
+                            </svg>
+                        </button>
+                        <div id="scope-details" inert aria-hidden="true">
+                            <div class="scope-clip">
+                                <div class="scope-grid">
+                                    <div>
+                                        <h2>钱包内使用</h2>
+                                        <ul>
+                                            <li>持有人地址与秘密</li>
+                                            <li>所选贡献组合</li>
+                                            <li>成员证明路径</li>
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h2>验证方可见</h2>
+                                        <ul id="public-fields">
+                                            <li>请求随机数与有效期</li>
+                                            <li>Groth16 证明</li>
+                                            <li>共同状态根、挑战与响应</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="controls"><button type="button" class="primary" disabled>连接中…</button></div>
+                    <p id="notice" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+            <section id="history" class="page" aria-labelledby="history-title" hidden>
+                <h1 id="history-title" tabindex="-1">请求记录</h1>
+                <p class="lead">查看本次本地会话中的请求与回执。</p>
+                <div id="records"></div>
+                <button type="button" id="another" class="primary">发起入场请求</button>
+                <p id="history-notice" role="status"></p>
+            </section>
+        </main>
+        <footer>
+            <div class="foot-inner">
+                <span>ERC-8498 <span class="version">v0.3</span></span
+                ><span id="connection"><i aria-hidden="true"></i><span>正在连接本地服务</span></span>
+            </div>
+        </footer>
+        <dialog id="guide" aria-labelledby="guide-title">
+            <div class="dialog-head">
+                <h2 id="guide-title">使用说明</h2>
+                <button
+                    type="button"
+                    class="icon-button close"
+                    data-dismiss
+                    aria-label="关闭使用说明"
+                ></button>
+            </div>
+            <ol class="guide-list">
+                <li>
+                    <strong>发起请求</strong>
+                    <p>请求在五分钟内有效。持有人可以打开链接，也可以在局域网模式下使用手机扫码。</p>
+                </li>
+                <li>
+                    <strong>同意出示</strong>
+                    <p>演示钱包在浏览器里生成证明。手机首次使用时需要输入启动终端中的配对码。</p>
+                </li>
+                <li>
+                    <strong>核对回执</strong>
+                    <p>本地合约检查当前状态。收到与请求匹配的 Verified 事件后，双方可以查看同一份回执。</p>
+                </li>
+            </ol>
+            <p class="technical">
+                Groth16 · Anvil 31337<br />本次演示有两名候选持有人。公开历史与候选集合的大小可能提供身份线索。
+            </p>
+        </dialog>
+        <dialog id="evidence" aria-labelledby="receipt-title">
+            <div class="dialog-head">
+                <h2 id="receipt-title">公开回执</h2>
+                <button
+                    type="button"
+                    class="icon-button close"
+                    data-dismiss
+                    aria-label="关闭公开回执"
+                ></button>
+            </div>
+            <dl class="ledger">
+                <div>
+                    <dt>合约事件</dt>
+                    <dd>Verified</dd>
+                </div>
+                <div>
+                    <dt>确认区块</dt>
+                    <dd id="receipt-block"></dd>
+                </div>
+                <div>
+                    <dt>Gas 用量</dt>
+                    <dd id="receipt-gas"></dd>
+                </div>
+                <div>
+                    <dt>交易哈希</dt>
+                    <dd id="receipt-tx"></dd>
+                </div>
+            </dl>
+            <details id="raw-receipt">
+                <summary>原始 JSON</summary>
+                <pre id="receipt-data"></pre>
+            </details>
+        </dialog>
+        <script type="module" src="/ui.js"></script>
+    </body>
+</html>

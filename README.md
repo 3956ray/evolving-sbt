@@ -8,6 +8,8 @@ This repository accompanies the [ERC-8498 proposal](https://github.com/ethereum/
 
 v0.1 用签名验证经历的追加和纠错。v0.2 让机构逐条撤回认可，活动方用同一份历史重算资格，并在入场时核销一次权益。公开演示覆盖 A、B 两项贡献、容量耗尽后的撤销，以及两个入口共用同一本核销账。[中文方案与复现步骤](docs/v0.2-revocation-and-admission.zh-CN.md)
 
+The v0.3 local demo lets an SBT holder prove two current contributions. Start with the automated revocation scenario or open the browser demo by request link or QR code. [Reviewer guide](demo/v03/README.md) · [中文运行说明](demo/v03/README.zh-CN.md)
+
 ## What this repository tests
 
 The proposed interoperability boundary is small:
@@ -73,7 +75,7 @@ The organizer selects a trusted registry, event, benefit, threshold and session 
 
 `consumed(holder)` answers whether the account already used the event benefit. A holder can remain qualified after admission. Entrances match the finalized `Admitted` event to their pending session before opening. The [terminal receipt checker](script/check-admission.py) reads a trusted RPC endpoint. Run `python3 script/check-admission.py --help` for its inputs. Terminals must persist the handling of their own sessions to open only once for a confirmed receipt.
 
-This profile reveals the account and submitted record indices. Private presentations are a v0.3 milestone. On new deployments the gate checks the selected records in one call. A registry with no withdrawals for the token can confirm that fact in one read. Older deployments remain usable through their original record and revocation queries.
+This profile reveals the account and submitted record indices. On new deployments the gate checks the selected records in one call. A registry with no withdrawals for the token can confirm that fact in one read. Older deployments remain usable through their original record and revocation queries.
 
 To measure whole-transaction gas, run `forge build` followed by `python3 script/admission-gas.py`. The benchmark starts a local Anvil node and measures admission with and without a prior withdrawal. See the [Chinese design and cost comparison](docs/v0.2-revocation-and-admission.zh-CN.md#本地复现与实测).
 
