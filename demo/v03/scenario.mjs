@@ -9,8 +9,8 @@ import { setupFixture, json, ns } from "./fixture.mjs";
 const [url, artifacts, params, evidenceDir] = process.argv.slice(2);
 
 async function run() {
-    const { provider, gate, reviewer, sbt, policy, registry, wallets, secrets, hash } = await setupFixture(url, artifacts, params);
-    const result = { profile: "two holders, first three slots, threshold two", checks: [], measurements: [] };
+    const { provider, gate, reviewer, sbt, policy, registry, wallets, secrets, hash, setupGas } = await setupFixture(url, artifacts, params);
+    const result = { profile: "two holders, first three slots, threshold two", setupGas, checks: [], measurements: [] };
     function pass(label) {
         result.checks.push(label);
         console.log("PASS", label);
@@ -38,21 +38,49 @@ async function run() {
         assert.deepEqual(args[3].map(BigInt), [root, req.challenge, response]);
         return { args, ms };
     }
+    // Benchmark successful verifier calls at one fixed pre-transaction block. Bypass
+    // client batching, gas estimation and mining so the samples measure local RPC + EVM.
+    async function sampleVerification(args) {
+        const block = await provider.send("eth_blockNumber", []);
+        const tx = { from: reviewer.address, to: gate.target, data: gate.interface.encodeFunctionData("present", args) };
+        const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [tx, block] });
+        const samples = [];
+        for (let i = 0; i < 32; i++) {
+            const start = performance.now();
+            const reply = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body });
+            const payload = await reply.json();
+            const elapsed = performance.now() - start;
+            assert.equal(payload.result, "0x", json(payload.error));
+            if (i >= 2) samples.push(elapsed);
+        }
+        return samples;
+    }
     async function approve(label, req, submission) {
         const args = [req.nonce, req.deadline, ...submission.args];
+        const samples = process.env.V03_BENCHMARK === "1" ? await sampleVerification(args) : [];
+        const started = performance.now();
         const receipt = await (await gate.present(...args)).wait();
+        const receiptMs = performance.now() - started;
         const events = receipt.logs.map(log => gate.interface.parseLog(log));
         assert.equal(events.length, 1);
         assert.equal(events[0].name, "Verified");
         assert.equal(events[0].args.challenge, req.challenge);
         assert.equal(await gate.accepted(req.challenge), true);
         assert.equal(receipt.from, reviewer.address);
-        const visible = { nonce: req.nonce, deadline: req.deadline, proof: submission.args.slice(0,3),
+        const calldata = (await provider.getTransaction(receipt.hash)).data;
+        const decoded = gate.interface.parseTransaction({ data: calldata });
+        assert.equal(decoded.name, "present");
+        const fields = decoded.fragment.inputs.map(input => input.name);
+        assert.deepEqual(fields, ["nonce", "deadline", "a", "b", "c", "signals"]);
+        assert.equal(receipt.logs[0].address, gate.target);
+        assert.deepEqual(Array.from(decoded.args.signals), submission.args[3].map(BigInt));
+        const visible = { fields, nonce: req.nonce, deadline: req.deadline, proof: submission.args.slice(0,3),
             publicSignals: submission.args[3], from: receipt.from, to: receipt.to,
-            calldata: (await provider.getTransaction(receipt.hash)).data,
+            calldata,
             event: { name: "Verified", challenge: req.challenge }, tx: receipt.hash };
         fs.writeFileSync(path.join(evidenceDir, label + ".json"), json(visible));
-        result.measurements.push({ label, proveMs: Math.round(submission.ms), transactionGas: receipt.gasUsed });
+        result.measurements.push({ label, proveMs: Math.round(submission.ms), transactionGas: receipt.gasUsed, receiptMs: +receiptMs.toFixed(2) });
+        if (samples.length) (result.verifyCallMs ??= {})[label] = samples;
         pass(label);
     }
     async function reject(req, submission, expected) {
@@ -114,7 +142,13 @@ async function run() {
     result.publicFields = ["request nonce", "deadline", "Groth16 proof", "cohort root", "challenge", "response"];
     result.event = "Verified(challenge)";
     console.table(result.measurements);
-    console.log("Verifier-visible fields:", result.publicFields.join(", "));
+    const accepted = JSON.parse(fs.readFileSync(path.join(evidenceDir, "alice-qualified.json"), "utf8"));
+    console.table([
+        { source: "decoded transaction", fields: accepted.fields.join(", ") },
+        { source: "public signals", fields: "cohort root, challenge, response" },
+        { source: "transaction sender (reviewer)", fields: accepted.from },
+        { source: "confirmed event", fields: accepted.event.name + "(challenge)" },
+    ]);
     fs.writeFileSync(path.join(evidenceDir,"result.json"), json(result));
     await provider.destroy();
 }

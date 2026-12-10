@@ -51,6 +51,8 @@ export async function setupFixture(url, artifacts, params) {
     assert.ok(verifierCode, json(compiled.errors));
     const verifier = await deploy(new ContractFactory(verifierCode.abi, verifierCode.evm.bytecode.object, issuer));
     const gate = await deploy(factory("LocalPresentation", reviewer), policy.target, hasher.target, verifier.target);
+    const deploymentGas = async c => (await c.deploymentTransaction().wait()).gasUsed;
+    const setupGas = { gate: await deploymentGas(gate), verifier: await deploymentGas(verifier), bindings: [] };
     const poseidon = await buildPoseidon();
     const hash = (x, y) => poseidon.F.toObject(poseidon([x, y]));
     const wallets = [alice, bob];
@@ -74,8 +76,9 @@ export async function setupFixture(url, artifacts, params) {
             const auth = abi.encode(["tuple(bytes,bytes)"], [[signature, "0x"]]);
             await (await userSbt.applyTransition(change, raw, auth)).wait();
         }
-        await (await gate.connect(signer).bind(token, hash(BigInt(signer.address), secrets[slot]))).wait();
+        const enrollment = await gate.connect(signer).bind(token, hash(BigInt(signer.address), secrets[slot]));
+        setupGas.bindings.push((await enrollment.wait()).gasUsed);
         assert.equal(await policy.eligible(token, [0, 1]), true);
     }
-    return { provider, gate, reviewer, sbt, policy, registry, wallets, secrets, hash };
+    return { provider, gate, reviewer, sbt, policy, registry, wallets, secrets, hash, setupGas };
 }
