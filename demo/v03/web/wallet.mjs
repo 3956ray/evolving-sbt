@@ -15,7 +15,7 @@ export async function produce(req, wallet, snapshot){
     await loadProver();
     const response=poseidon2([BigInt(wallet.secret),BigInt(req.challenge)]);
     const input={root:snapshot.root,challenge:req.challenge,response:String(response),holder:String(BigInt(wallet.holder)),
-        secret:wallet.secret,right:wallet.slot,sibling:snapshot.leaves[1-wallet.slot],eligible:flags,choose:flags.map((_,i)=>Number(i===pair))};
+        secret:wallet.secret,right:wallet.slot,sibling:snapshot.leaves[1-wallet.slot],otherMask:snapshot.masks[1-wallet.slot],eligible:flags,choose:flags.map((_,i)=>Number(i===pair))};
     const {proof,publicSignals}=await window.snarkjs.groth16.fullProve(input,"/presentation.wasm","/dev.zkey",
         undefined,undefined,{singleThread:true});
     const [a,b,c,signals]=JSON.parse("["+await window.snarkjs.groth16.exportSolidityCallData(proof,publicSignals)+"]");

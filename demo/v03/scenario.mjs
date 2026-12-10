@@ -21,18 +21,17 @@ async function run() {
         return { nonce, deadline, challenge: await gate.challengeOf(nonce, deadline) };
     }
     // Wallet entry point. All wallets fetch the same cohort-wide snapshot; identity and opening stay local.
-    async function prove(req, slot, secret, forcePair) {
-        const [masks, leaves, root] = await gate.snapshot();
+    async function prove(req, slot, secret, forcePair, snapshot) {
+        const [masks, leaves, root] = snapshot ?? await gate.snapshot();
         const flags = [0, 1, 2].map(bit => Number((masks[slot] >> BigInt(bit)) & 1n));
         const pair = forcePair ?? flags.indexOf(1);
         if (pair === -1) return null;
         const response = hash(secret, req.challenge);
         const witness = { root, challenge: req.challenge, response, holder: BigInt(wallets[slot].address), secret,
-            right: slot, sibling: leaves[1-slot], eligible: flags, choose: flags.map((_, i) => Number(i === pair)) };
+            right: slot, sibling: leaves[1-slot], otherMask: masks[1-slot], eligible: flags, choose: flags.map((_, i) => Number(i === pair)) };
         const start = performance.now();
         const { proof, publicSignals } = await groth16.fullProve(JSON.parse(json(witness)),
-            path.join(params, "Presentation_js/Presentation.wasm"), path.join(params, "dev.zkey"),
-            undefined, undefined, { singleThread: true });
+            path.join(params, "Presentation_js/Presentation.wasm"), path.join(params, "dev.zkey"));
         const ms = performance.now() - start;
         const args = JSON.parse("[" + await groth16.exportSolidityCallData(proof, publicSignals) + "]");
         assert.deepEqual(args[3].map(BigInt), [root, req.challenge, response]);
@@ -129,6 +128,10 @@ async function run() {
     assert.equal(await policy.eligible(1, [0,1]), false);
     assert.equal(await prove(last, 0, secrets[0]), null);
     await assert.rejects(prove(last, 0, secrets[0], 0), failsConstraint);
+    const [masks, bindings, root] = await gate.snapshot();
+    assert.ok(masks[1] > 0n);
+    await assert.rejects(prove(last, 0, secrets[0], undefined, [[masks[1], masks[0]], bindings, root]), failsConstraint);
+    pass("Alice's registered secret cannot use Bob's current eligibility mask");
     pass("Alice's withdrawn pair cannot satisfy the circuit; history still contains A and B");
     // Send the stale proof even though estimation would reject it. Verify the mined outcome.
     const revertedTx = await gate.present(last.nonce, last.deadline, ...before.args, { gasLimit: 2000000 });

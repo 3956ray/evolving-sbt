@@ -30,12 +30,12 @@ python3 script/demo-v03.py
 ## How verification works
 
 1. The [fixture](fixture.mjs) issues real SBT records and deploys the v0.2 qualification policy. Each holder registers a commitment derived from their address and secret.
-2. The [presentation contract](../../src/demo/LocalPresentation.sol) reads the same two holders and three possible pairs per holder for every request. It commits to the registered bindings and current pair validity in one shared Poseidon root.
+2. The [presentation contract](../../src/demo/LocalPresentation.sol) reads the same two holders and three possible pairs per holder for every request. It computes the holder binding tree once during enrollment. Each use reads current pair validity and commits the two three-bit masks, in token order, together with that binding root. The verifier can skip a redundant pair read because only one version of an experience can be current.
 3. The [circuit](Presentation.circom) proves that the presenter knows the bound secret, that their chosen pair is valid in the snapshot, and that their response matches this request. Its public inputs are the shared root, challenge and response.
 4. When the reviewer submits the proof, the contract recomputes the root from current chain state, checks the request and verifies Groth16. A successful receipt records the challenge as accepted. A fresh request can verify the same holder again.
 
 ## Cost and privacy boundaries
 
-The CLI measures local Node/WASM proof generation and whole-transaction gas. Gas includes reading the candidate set, checking the root, verifying Groth16 and writing the accepted request. Use the output as a baseline for future changes. To claim a speed or gas improvement, repeat the same workload, toolchain and setup on both revisions.
+The CLI measures local Node/WASM proof generation and whole-transaction gas. Gas includes reading the candidate set, checking the root, verifying Groth16 and writing the accepted request. Use the output as a baseline for future changes. See the [local performance comparison](performance.md) for the measurement boundaries, enrollment costs and reproduction commands.
 
 This prototype has two candidate holders, up to three record positions per credential and a threshold of two. Issuance, bindings and candidate records are public. A small eligible population can identify a presenter by inference. The browser service provisions Alice's test secret and LAN mode uses HTTP. Production wallet enrollment, a large-cohort state design, audited setup and mobile benchmarks are outside the demonstrated scope.

@@ -18,7 +18,7 @@ export const ns = id("community.contributions");
 const privateScalar = () => BigInt(hexlify(randomBytes(31))) + 1n;
 
 export async function setupFixture(url, artifacts, params) {
-    const provider = new JsonRpcProvider(url, undefined, { cacheTimeout: -1, pollingInterval: 50 });
+    const provider = new JsonRpcProvider(url, undefined, { cacheTimeout: -1, pollingInterval: 50, batchMaxCount: 1 });
     assert.equal(new URL(url).hostname, "127.0.0.1");
     assert.equal((await provider.getNetwork()).chainId, 31337n);
     assert.equal(await provider.getBlockNumber(), 0);

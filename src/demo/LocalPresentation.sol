@@ -30,6 +30,8 @@ contract LocalPresentation {
         uint256 commitment;
     }
 
+    uint256[2] private _bindingLeaves;
+    uint256 private _bindingRoot;
     mapping(uint256 => Binding) public bindings;
     mapping(uint256 => bool) public accepted;
     error InvalidBinding();
@@ -44,6 +46,7 @@ contract LocalPresentation {
         hasher = hasher_;
         verifier = verifier_;
         reviewer = msg.sender;
+        _bindingRoot = hasher_.poseidon(_bindingLeaves);
     }
 
     function bind(uint256 token, uint256 commitment) external {
@@ -52,24 +55,24 @@ contract LocalPresentation {
                 || bindings[token].holder != address(0) || policy.credential().ownerOf(token) != msg.sender
         ) revert InvalidBinding();
         bindings[token] = Binding(msg.sender, commitment);
+        _bindingLeaves[token - 1] = hasher.poseidon([uint256(uint160(msg.sender)), commitment]);
+        _bindingRoot = hasher.poseidon(_bindingLeaves);
     }
 
-    function _candidate(uint256 token) private view returns (uint256 mask, uint256 leaf) {
-        Binding memory binding = bindings[token];
-        if (binding.holder != address(0)) {
-            uint256[] memory pair = new uint256[](2);
-            uint256 bit = 1;
-            for (uint256 i; i < 2; ++i) {
-                pair[0] = i;
-                for (uint256 j = i + 1; j < 3; ++j) {
-                    pair[1] = j;
-                    if (policy.eligible(token, pair)) mask |= bit;
-                    bit <<= 1;
-                }
-            }
-        }
-        uint256 identity = hasher.poseidon([uint256(uint160(binding.holder)), binding.commitment]);
-        leaf = hasher.poseidon([identity, mask]);
+    function _candidateMask(uint256 token) private view returns (uint256) {
+        if (bindings[token].holder == address(0)) return 0;
+        uint256[] memory pair = new uint256[](2);
+        // This signed-growth profile has at most one current version of each
+        // experience. Once (0,1) qualifies, slot 0 can test slot 2 for both
+        // remaining pairs. If (0,1) fails, at most one other pair qualifies.
+        pair[1] = 1;
+        bool first = policy.eligible(token, pair);
+        pair[1] = 2;
+        bool second = policy.eligible(token, pair);
+        if (first) return second ? 7 : 1;
+        if (second) return 2;
+        pair[0] = 1;
+        return policy.eligible(token, pair) ? 4 : 0;
     }
 
     // Same read for every presenter. Neither a prover nor an indexer supplies the accepted root.
@@ -78,9 +81,14 @@ contract LocalPresentation {
         view
         returns (uint256[2] memory masks, uint256[2] memory leaves, uint256 root)
     {
-        (masks[0], leaves[0]) = _candidate(1);
-        (masks[1], leaves[1]) = _candidate(2);
-        root = hasher.poseidon(leaves);
+        (masks, root) = _currentSnapshot();
+        leaves = _bindingLeaves;
+    }
+
+    function _currentSnapshot() private view returns (uint256[2] memory masks, uint256 root) {
+        masks[0] = _candidateMask(1);
+        masks[1] = _candidateMask(2);
+        root = hasher.poseidon([_bindingRoot, masks[0] | (masks[1] << 3)]);
     }
 
     function challengeOf(bytes32 nonce, uint64 deadline) public view returns (uint256) {
@@ -104,7 +112,7 @@ contract LocalPresentation {
         ) {
             revert InvalidRequest();
         }
-        (,, uint256 current) = snapshot();
+        (, uint256 current) = _currentSnapshot();
         if (signals[0] != current) revert StaleRoot();
         if (!verifier.verifyProof(a, b, c, signals)) revert InvalidProof();
         accepted[challenge] = true;
