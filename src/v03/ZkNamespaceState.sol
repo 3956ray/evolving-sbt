@@ -7,8 +7,26 @@ import { ContributionRevocationRegistry } from "../ContributionRevocationRegistr
 import { PrivacyRevocationRegistry, IRevocationObserver } from "./PrivacyRevocationRegistry.sol";
 import { IPoseidonPair, IPoseidonTriple, IPoseidonFive, TreeState } from "./TreeState.sol";
 
+import { IERC165 } from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import { IAdmissionState, IAdmissionStateReader } from "./IAdmissionState.sol";
+
+interface IPrivatePolicyControl {
+    function privateUsesEnabled(bytes32 namespace) external view returns (bool);
+}
+
+/// @dev Deployed code contains STOP followed by the 16 immutable sibling defaults.
+/// A single EXTCODECOPY reads the table, without sixteen cold storage reads per update.
+contract ValidityTreeDefaults {
+    constructor(uint256[16] memory defaults) {
+        bytes memory code = abi.encodePacked(bytes1(0), defaults);
+        assembly ("memory-safe") {
+            return(add(code, 32), mload(code))
+        }
+    }
+}
+
 /// @notice Record and validity roots for one immutable signed-growth namespace.
-contract ZkNamespaceState is IRevocationObserver {
+contract ZkNamespaceState is IRevocationObserver, IAdmissionState, IERC165 {
     using TreeState for TreeState.Archive;
 
     EvolvingSBT public immutable credential;
@@ -20,13 +38,14 @@ contract ZkNamespaceState is IRevocationObserver {
     bytes32 public policyId;
     uint256 public policyTag;
     PrivacyRevocationRegistry public registry;
+    bool private _narrowPolicyRead;
 
     TreeState.Archive private _records;
-    uint256[17] private _empty;
+    address private immutable _emptyNodes;
     mapping(uint256 heapIndex => uint256 encodedNode) private _nodes;
     uint256 public currentValidityRoot;
     mapping(uint256 tokenId => uint256 word) public statusWord;
-    mapping(uint256 tokenId => uint8[32] ordinals) private _ordinals;
+    mapping(uint256 tokenId => uint8[32] ordinalsPlusOne) private _correctedOrdinals;
 
     uint256 private constant STATUS_BITS = (1 << 65) - 1;
     event RecordArchived(
@@ -54,10 +73,14 @@ contract ZkNamespaceState is IRevocationObserver {
         tripleHasher = h3;
         recordHasher = h5;
         sourceChain = block.chainid;
-        for (uint256 i; i < 16; ++i) {
-            _empty[i + 1] = h2.poseidon([_empty[i], _empty[i]]);
+        uint256[16] memory defaults;
+        uint256 root;
+        for (uint256 i; i < defaults.length; ++i) {
+            defaults[i] = root;
+            root = h2.poseidon([root, root]);
         }
-        currentValidityRoot = _empty[16];
+        _emptyNodes = address(new ValidityTreeDefaults(defaults));
+        currentValidityRoot = root;
     }
 
     modifier onlyCredential() {
@@ -70,15 +93,37 @@ contract ZkNamespaceState is IRevocationObserver {
         if (address(registry) != address(0)) revert InvalidConfiguration();
         policyId = policy;
         policyTag = uint256(keccak256(abi.encode(sourceChain, credential, namespace, policy))) >> 8;
+        // The observer can also bind to earlier credential code that only exposes policyOf.
+        try IPrivatePolicyControl(address(credential)).privateUsesEnabled(namespace) returns (bool) {
+            _narrowPolicyRead = true;
+        } catch { }
         registry = new PrivacyRevocationRegistry(credential, namespace, policy, issuer, controller, this);
     }
 
-    function usesEnabled() external view returns (bool) {
+    function usesEnabled() public view returns (bool) {
         if (block.chainid != sourceChain || address(registry) == address(0) || !registry.activated()) {
             return false;
         }
+        if (_narrowPolicyRead) {
+            return IPrivatePolicyControl(address(credential)).privateUsesEnabled(namespace);
+        }
         (, IEvolvingSBT.PolicyStatus memory live) = credential.policyOf(namespace, policyId);
         return live.usesEnabled;
+    }
+
+    function supportsInterface(bytes4 id) external pure returns (bool) {
+        return id == type(IERC165).interfaceId || id == type(IAdmissionStateReader).interfaceId;
+    }
+
+    function validateAdmissionRoots(uint256 recordRoot, uint256 validityRoot)
+        external
+        view
+        returns (uint256)
+    {
+        if (!usesEnabled()) revert UsesDisabled();
+        if (validityRoot != currentValidityRoot) revert StaleValidityRoot();
+        if (!_records.recent(recordRoot)) revert InvalidArchiveRoot();
+        return policyTag;
     }
 
     /// @dev The source supplies the accepted history slots, not a caller-selected archive leaf.
@@ -89,8 +134,11 @@ contract ZkNamespaceState is IRevocationObserver {
         bool correcting,
         uint8 replaced
     ) external onlyCredential {
-        uint8 ordinal = correcting ? _ordinals[tokenId][replaced] : index;
-        _ordinals[tokenId][index] = ordinal;
+        uint8 ordinal = index;
+        if (correcting) {
+            ordinal = _ordinal(tokenId, replaced);
+            _correctedOrdinals[tokenId][index] = ordinal + 1;
+        }
         uint256 meta = uint256(index) | (uint256(ordinal) << 5) | (uint256(record.validUntil) << 10);
         uint256 leaf = recordHasher.poseidon([uint256(3), policyTag, tokenId, uint160(record.subject), meta]);
         uint256 root = _records.append(pairHasher, 20, leaf);
@@ -119,22 +167,34 @@ contract ZkNamespaceState is IRevocationObserver {
         if (msg.sender != address(registry)) revert UnauthorizedSource();
         uint256 bit = kind == ContributionRevocationRegistry.Target.Claim
             ? 97 + recordIndex
-            : 129 + uint256(_ordinals[tokenId][recordIndex]);
+            : 129 + uint256(_ordinal(tokenId, recordIndex));
         _writeWord(tokenId, statusWord[tokenId] | (uint256(1) << bit));
+    }
+
+    /// @dev Fresh experiences use their history index. Only corrections need a stored ordinal.
+    function _ordinal(uint256 tokenId, uint256 index) private view returns (uint8) {
+        uint8 stored = _correctedOrdinals[tokenId][index];
+        // The array bounds check above guarantees index < 32.
+        return stored == 0 ? uint8(index) : stored - 1;
     }
 
     function _writeWord(uint256 tokenId, uint256 word) private {
         if (statusWord[tokenId] == word) return;
         statusWord[tokenId] = word;
         uint256 leaf = word == 0 ? 0 : tripleHasher.poseidon([uint256(4), tokenId, word]);
+        uint256[16] memory defaults;
+        address table = _emptyNodes;
+        assembly ("memory-safe") {
+            extcodecopy(table, defaults, 1, 512)
+        }
         uint256 node = leaf;
         uint256 index = (1 << 16) + tokenId - 1;
         for (uint256 level; level < 16; ++level) {
             // Offset by one so a genuine zero node is distinguishable from absent storage.
-            if (node == _empty[level]) delete _nodes[index];
+            if (node == defaults[level]) delete _nodes[index];
             else _nodes[index] = node + 1;
             uint256 sibling = _nodes[index ^ 1];
-            sibling = sibling == 0 ? _empty[level] : sibling - 1;
+            sibling = sibling == 0 ? defaults[level] : sibling - 1;
             node =
                 index & 1 == 0 ? pairHasher.poseidon([node, sibling]) : pairHasher.poseidon([sibling, node]);
             index >>= 1;

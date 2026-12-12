@@ -35,15 +35,27 @@ library TreeState {
         uint256 index = self.size;
         if (index == 1 << depth) revert TreeFull();
         root = leaf;
+        // Binary addition completes the trailing occupied subtrees. Only the
+        // first vacant level becomes a new frontier entry; higher completed
+        // subtrees are read to compute this root, never overwritten.
         uint256 level;
-        for (; (uint256(1) << level) <= index; ++level) {
-            if ((index >> level) & 1 == 0) self.frontier[level] = root;
-            else root = hasher.poseidon([self.frontier[level], root]);
+        uint256 occupied = index;
+        while (occupied & 1 != 0) {
+            root = hasher.poseidon([self.frontier[level], root]);
+            occupied >>= 1;
+            ++level;
         }
         self.frontier[level] = root;
+        while (occupied != 0) {
+            occupied >>= 1;
+            ++level;
+            if (occupied & 1 != 0) root = hasher.poseidon([self.frontier[level], root]);
+        }
         uint256 slot = index % HISTORY;
-        uint256 previous = self.roots[slot];
-        if (index >= HISTORY && self.seen[previous] == index + 1 - HISTORY) delete self.seen[previous];
+        if (index >= HISTORY) {
+            uint256 previous = self.roots[slot];
+            if (self.seen[previous] == index + 1 - HISTORY) delete self.seen[previous];
+        }
         self.roots[slot] = root;
         self.size = index + 1;
         self.seen[root] = index + 1;

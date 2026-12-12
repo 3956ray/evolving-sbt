@@ -2,17 +2,13 @@
 pragma solidity ^0.8.30;
 
 import { EIP712 } from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import { ERC165Checker } from "@openzeppelin/contracts/utils/introspection/ERC165Checker.sol";
 import { SignatureChecker } from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+
+import { IAdmissionState, IAdmissionStateReader, IAdmissionStateErrors } from "./IAdmissionState.sol";
 
 interface IAdmissionHolderRoots {
     function isRecentRoot(uint256 root) external view returns (bool);
-}
-
-interface IAdmissionState {
-    function usesEnabled() external view returns (bool);
-    function policyTag() external view returns (uint256);
-    function currentValidityRoot() external view returns (uint256);
-    function isRecentRecordRoot(uint256 root) external view returns (bool);
 }
 
 interface IAdmissionVerifier {
@@ -25,7 +21,7 @@ interface IAdmissionVerifier {
 }
 
 /// @notice One entitlement ledger shared by every entrance for this event and benefit.
-contract PrivateContributionAdmission is EIP712 {
+contract PrivateContributionAdmission is EIP712, IAdmissionStateErrors {
     struct Session {
         bytes32 entranceId;
         address relayer;
@@ -43,6 +39,7 @@ contract PrivateContributionAdmission is EIP712 {
     bytes32 public immutable benefitId;
     uint256 public immutable threshold;
     address public immutable gateSigner;
+    bool private immutable _compactStateReads;
     uint256 public immutable scope;
     mapping(bytes32 => bool) public usedNonce;
     mapping(uint256 => bool) public nullifierUsed;
@@ -52,15 +49,12 @@ contract PrivateContributionAdmission is EIP712 {
     );
 
     error InvalidConfiguration();
-    error UsesDisabled();
     error SessionExpired();
     error InvalidRelayer();
     error NonceUsed();
     error AlreadyConsumed();
     error InvalidGateSignature();
     error ContextMismatch();
-    error StaleValidityRoot();
-    error InvalidArchiveRoot();
     error InvalidProof();
 
     constructor(
@@ -79,6 +73,8 @@ contract PrivateContributionAdmission is EIP712 {
         ) revert InvalidConfiguration();
         holderRegistry = holders;
         state = state_;
+        _compactStateReads =
+            ERC165Checker.supportsInterface(address(state_), type(IAdmissionStateReader).interfaceId);
         verifier = verifier_;
         eventId = eventId_;
         benefitId = benefitId_;
@@ -103,6 +99,16 @@ contract PrivateContributionAdmission is EIP712 {
         return uint256(keccak256(abi.encode(digest, relayer))) >> 8;
     }
 
+    function _validateState(uint256 recordRoot, uint256 validityRoot) private view returns (uint256) {
+        if (_compactStateReads) return state.validateAdmissionRoots(recordRoot, validityRoot);
+
+        // Earlier deployed namespace observers expose the four original read calls.
+        if (!state.usesEnabled()) revert UsesDisabled();
+        if (validityRoot != state.currentValidityRoot()) revert StaleValidityRoot();
+        if (!state.isRecentRecordRoot(recordRoot)) revert InvalidArchiveRoot();
+        return state.policyTag();
+    }
+
     /// @dev Signals: holder root, record root, validity root, policy, scope, nullifier, threshold, deadline, challenge.
     function redeemPrivate(
         Session calldata s,
@@ -121,13 +127,10 @@ contract PrivateContributionAdmission is EIP712 {
         if (!SignatureChecker.isValidSignatureNow(gateSigner, digest, signature)) {
             revert InvalidGateSignature();
         }
-        if (!state.usesEnabled()) revert UsesDisabled();
-        if (signals[2] != state.currentValidityRoot()) revert StaleValidityRoot();
-        if (!holderRegistry.isRecentRoot(signals[0]) || !state.isRecentRecordRoot(signals[1])) {
-            revert InvalidArchiveRoot();
-        }
+        uint256 policyTag = _validateState(signals[1], signals[2]);
+        if (!holderRegistry.isRecentRoot(signals[0])) revert InvalidArchiveRoot();
         if (
-            signals[3] != state.policyTag() || signals[4] != scope || signals[6] != threshold
+            signals[3] != policyTag || signals[4] != scope || signals[6] != threshold
                 || signals[7] != s.deadline || signals[8] != _challenge(digest, s.relayer)
         ) revert ContextMismatch();
         if (!verifier.verifyProof(a, b, c, signals)) revert InvalidProof();

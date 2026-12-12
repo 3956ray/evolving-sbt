@@ -45,7 +45,7 @@ def verify_private_admission(evidence):
         required = {"scenario.json", "race-north.json", "race-south.json", "wrong-proof.json",
                     "revocations.json", "stale-after-other-revocation.json", "fresh-same-session.json",
                     "stale-own-contribution.json", "one-surviving-contribution.json", "first-record-pair.json",
-                    "alternate-record-pair.json", "reissued-token.json", "circuit-vectors.log"}
+                    "alternate-record-pair.json", "reissued-token.json", "circuit-vectors.log", "benchmark-receipts.json"}
         require("required public artifacts survived cleanup", required <= files.keys())
         for name, expected_hash in files.items():
             require("sha256 verified: " + name, hashlib.sha256((evidence / name).read_bytes()).hexdigest() == expected_hash)
@@ -69,6 +69,25 @@ def verify_private_admission(evidence):
                 require(name + " receipt has matching admission event", log["topics"] == expected_topics
                         and log["address"].lower() == raw["to"].lower() and log["data"] == "0x")
             return entry
+
+        benchmark = json.loads((evidence / "benchmark-receipts.json").read_text())["rows"]
+        public_contracts = report["contracts"]
+        transactions = {row["tx"]: row for row in report["receipts"]}
+        roles = {"holders": "holders", "sbt": "sbt", "initialize": "sbt", "append": "sbt",
+                 "revoke-claim": "registry", "revoke-experience": "registry"}
+        for row in benchmark:
+            raw = row["receipt"]
+            kind = row["label"].split("/")[0]
+            require("canonical mined gas for " + row["label"],
+                    row["gasUsed"] == int(raw["gasUsed"], 16) > 0 and row["blockHash"] == raw["blockHash"]
+                    and (raw["transactionHash"] in transactions if kind == "gate" else
+                         int(raw["status"], 16) == 1 and raw["to"].lower() == public_contracts[roles[kind]].lower()))
+        required_kinds = {"sbt/mint", "holders/register", "initialize/token-1", "append/token-1",
+                          "revoke-claim/token-1/index-1", "revoke-experience/token-2/index-1",
+                          "gate/race-north", "gate/race-south"}
+        require("receipt-cost coverage for issuance, withdrawal and both entrances",
+                required_kinds <= {row["label"] for row in benchmark}
+                and len({row["receipt"]["transactionHash"] for row in benchmark}) == len(benchmark))
 
         north, south = submission("race-north"), submission("race-south")
         require("different gate sessions submitted concurrently to a shared ledger",
@@ -101,11 +120,13 @@ def verify_private_admission(evidence):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--feature", choices=["lifecycle", "private-admission", *MATCHES], default="lifecycle")
+    parser.add_argument("--feature", choices=["lifecycle", "private-admission", "admission-studio", *MATCHES], default="lifecycle")
     parser.add_argument("--evidence", type=Path, help="New directory outside disposable scratch")
     args = parser.parse_args()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     evidence = (args.evidence or ROOT.parent / "verification-evidence" / (stamp + "-" + args.feature)).resolve()
+    if args.feature == "admission-studio":
+        return subprocess.call([sys.executable, str(Path(__file__).parent / "browser/verify.py"), str(evidence)])
     if args.feature == "private-admission":
         return verify_private_admission(evidence)
     evidence.mkdir(parents=True, exist_ok=False)

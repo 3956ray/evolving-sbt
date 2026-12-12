@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ERC-8498 匿名入场控制台</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/snark.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#view-anchor">跳到主要内容</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M6.5 10.25L9 12.75L13.75 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/>
+        </svg>
+        <span class="brand-name">ERC-8498 匿名入场</span>
+      </a>
+
+      <nav class="site-nav" aria-label="功能导航">
+        <a href="/north">北门闸机</a>
+        <a href="/south">南门闸机</a>
+        <a href="/wallet">持有人钱包</a>
+        <a href="/issuer">签发与撤销</a>
+      </nav>
+    </div>
+  </header>
+
+  <div id="view-anchor" tabindex="-1"></div>
+
+  <section data-view="home" role="main" hidden aria-labelledby="home-title">
+    <div class="view-shell">
+      <div class="view-head">
+        <h1 id="home-title">活动匿名扫码门禁</h1>
+        <p class="view-lead">选择对应端进入现场检票、持有人端侧出证或实时撤销台。南北门共享同一活动权益核销账本，撤销在当前有效性根立即生效。</p>
+      </div>
+
+      <nav class="directory" aria-label="入口选择">
+        <a class="directory-row" href="/north">
+          <div class="directory-main">
+            <span class="directory-title">北门闸机</span>
+            <span class="directory-desc">签发短时入场会话二维码并展示当前检票载荷</span>
+          </div>
+          <span class="directory-path">/north</span>
+        </a>
+
+        <a class="directory-row" href="/south">
+          <div class="directory-main">
+            <span class="directory-title">南门闸机</span>
+            <span class="directory-desc">独立入口签发会话，与北门共享同权益防重放账本</span>
+          </div>
+          <span class="directory-path">/south</span>
+        </a>
+
+        <a class="directory-row" href="/wallet">
+          <div class="directory-main">
+            <span class="directory-title">持有人钱包</span>
+            <span class="directory-desc">端侧管理密钥、登记承诺、本地生成零知识证明并提交核销</span>
+          </div>
+          <span class="directory-path">/wallet</span>
+        </a>
+
+        <a class="directory-row" href="/issuer">
+          <div class="directory-main">
+            <span class="directory-title">签发与撤销</span>
+            <span class="directory-desc">查看已签发记录并执行即时撤销，实时更新当前有效性根</span>
+          </div>
+          <span class="directory-path">/issuer</span>
+        </a>
+      </nav>
+    </div>
+  </section>
+
+  <section data-view="gate" role="main" hidden aria-labelledby="gate-title">
+    <div class="view-shell">
+      <div class="view-head">
+        <h1 id="gate-title">闸机检票台</h1>
+        <p class="view-lead">请向入场者出示当前动态会话二维码。每次刷新生成新的会话随机数与截止时间。</p>
+      </div>
+
+      <div class="gate-grid">
+        <div class="qr-column">
+          <div class="qr-stage">
+            <div class="qr-frame">
+              <img id="qr" alt="当前入场会话二维码" width="280" height="280">
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="gate-refresh" class="btn btn-primary" type="button">刷新会话</button>
+            <a id="wallet-link" class="btn btn-secondary" href="/wallet">前往持有人钱包</a>
+          </div>
+        </div>
+
+        <div class="inspector-column">
+          <div class="panel-block">
+            <h2 class="block-title">闸机状态</h2>
+            <output id="gate-status" class="status-box" role="status" aria-live="polite">等待加载闸机会话</output>
+          </div>
+
+          <div class="panel-block">
+            <h2 class="block-title">会话载荷</h2>
+            <pre id="gate-payload" class="code-box" tabindex="0">等待服务器下发会话数据</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="wallet" role="main" hidden aria-labelledby="wallet-title">
+    <div class="view-shell">
+      <div class="view-head">
+        <h1 id="wallet-title">持有人钱包</h1>
+        <p class="view-lead">在本地完成密钥接入、持有人承诺登记与 Groth16 证明生成，随后提交至当前活动门禁核销。</p>
+      </div>
+
+      <div class="workflow">
+        <div class="workflow-group">
+          <div class="group-meta">
+            <h2 class="block-title">钱包接入</h2>
+            <p class="group-hint">选择本地测试钱包或浏览器钱包用于签名与状态同步。</p>
+          </div>
+          <div class="action-bar">
+            <button id="local-wallet" class="btn btn-secondary" type="button">本地钱包</button>
+            <button id="metamask" class="btn btn-secondary" type="button">连接 MetaMask</button>
+          </div>
+        </div>
+
+        <div class="workflow-group">
+          <div class="group-meta">
+            <h2 class="block-title">入场流程</h2>
+            <p class="group-hint">依次完成承诺登记、本地零知识出证与单次权益核销。</p>
+          </div>
+          <div class="action-bar">
+            <button id="enroll" class="btn btn-secondary" type="button">登记承诺</button>
+            <button id="prove" class="btn btn-secondary" type="button">生成证明</button>
+            <button id="redeem" class="btn btn-primary" type="button">提交入场核销</button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <h2 class="block-title">执行状态</h2>
+          <output id="wallet-status" class="status-box" role="status" aria-live="polite">等待连接钱包并读取入场会话</output>
+        </div>
+
+        <div class="panel-block">
+          <h2 class="block-title">证明摘要</h2>
+          <pre id="wallet-proof" class="code-box" tabindex="0">尚未生成证明</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="issuer" role="main" hidden aria-labelledby="issuer-title">
+    <div class="view-shell">
+      <div class="view-head">
+        <h1 id="issuer-title">签发与实时撤销</h1>
+        <p class="view-lead">选择已签发的贡献记录执行撤销。撤销提交后将立即推进链上当前有效性根，旧有效性根证明将失效。</p>
+      </div>
+
+      <div class="workflow">
+        <div class="issuer-controls">
+          <div class="field">
+            <label class="field-label" for="issued">已签发记录</label>
+            <select id="issued" class="select-input" name="issued">
+              <option value="">等待加载已签发记录</option>
+            </select>
+          </div>
+
+          <div class="issuer-action">
+            <button id="revoke" class="btn btn-danger" type="button">撤销所选记录</button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <h2 class="block-title">操作状态</h2>
+          <output id="issuer-status" class="status-box" role="status" aria-live="polite">等待读取签发列表</output>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

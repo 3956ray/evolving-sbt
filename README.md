@@ -10,6 +10,8 @@ v0.1 用签名验证经历的追加和纠错。v0.2 让机构逐条撤回认可�
 
 The v0.3 private admission profile uses three trees and a shared entitlement ledger. Run `python3 script/demo-private-admission.py` to generate real proofs, race two relayers on Anvil and check revocation at redemption. [Private admission and verification](demo/v03/private-admission.md)
 
+Run `python3 script/admission-studio.py` for the three-tree browser demo, then open the north or south gate to issue a signed QR session. [扫码验收与 MetaMask 本地网络设置](demo/v03/studio/README.md) · [Contract review](docs/v03-contract-review.md) · [Circuit measurements](docs/v03-circuit-review.md)
+
 The v0.3 local demo lets an SBT holder prove two current contributions. Start with the automated revocation scenario or open the browser demo by request link or QR code. [Reviewer guide](demo/v03/README.md) · [中文运行说明](demo/v03/README.zh-CN.md)
 
 ## What this repository tests

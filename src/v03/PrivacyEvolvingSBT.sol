@@ -30,6 +30,12 @@ contract PrivacyEvolvingSBT is EvolvingSBT {
         emit PrivacyNamespaceBound(ns, policy, address(state));
     }
 
+    /// @notice Current controls for the single immutable registered policy in a namespace.
+    /// @dev Avoids returning historical definition metadata on the redemption path.
+    function privateUsesEnabled(bytes32 ns) external view returns (bool) {
+        return _policy(ns).live.usesEnabled;
+    }
+
     function _afterTransition(uint256 tokenId, bytes32 ns, Evidence memory evidence, StateHead memory next)
         internal
         override

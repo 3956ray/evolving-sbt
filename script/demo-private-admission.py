@@ -109,6 +109,8 @@ def main():
                         print(line, end="", flush=True)
                     if driver.wait():
                         raise RuntimeError("Admission scenario failed; see " + str(log.name))
+                subprocess.run(["node", "benchmark-receipts.mjs", url, str(artifacts), str(evidence)],
+                               cwd=DEMO, check=True)
         report.update(json.loads((evidence / "scenario.json").read_text()))
         report["passed"] = True
     finally:
@@ -126,7 +128,9 @@ def main():
                            for tool in ("node", "forge", "anvil")}
         sources = sorted((ROOT / "src").rglob("*.sol")) + [Path(__file__), ROOT / "script/admission-gas.py",
             DEMO / "admission-scenario.mjs", DEMO / "admission-wallet.mjs", DEMO / "PrivateAdmission.circom",
-            DEMO / "HolderBind.circom", DEMO / "circuit-vectors.mjs", DEMO / "package-lock.json"]
+            DEMO / "admission-fixture.mjs", DEMO / "admission-witness.mjs", DEMO / "benchmark-receipts.mjs",
+            DEMO / "HolderBind.circom", DEMO / "circuit-vectors.mjs", DEMO / "circuit-vector-fixture.mjs",
+            DEMO / "package-lock.json"]
         report["sourceSha256"] = {str(p.relative_to(ROOT)): checksum(p) for p in sources if p.is_file()}
         report["evidenceSha256"] = {p.name: checksum(p) for p in sorted(evidence.iterdir()) if p.is_file()}
         report["passed"] &= report["localChainStopped"] and report["scratchRemoved"]

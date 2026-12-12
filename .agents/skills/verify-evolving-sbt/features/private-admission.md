@@ -10,7 +10,7 @@ From the repository root:
 .agents/skills/verify-evolving-sbt/scripts/verify.py --feature private-admission
 ```
 
-The runner starts a fresh Anvil, creates fixture accounts, deploys the issuer, three-tree state and verifier, and drives the actual credential, wallet and gate entry points. Use a fresh evidence directory for every run. No connected wallet or phone is required. The browser walkthrough in F07 is a separate bounded demonstration.
+The runner starts a fresh Anvil, creates fixture accounts, deploys the issuer, three-tree state and verifier, and drives the actual credential, wallet and gate entry points. Use a fresh evidence directory for every run. No connected wallet or phone is required. F09 drives the same three-tree profile through the browser. F07 covers the earlier bounded presentation.
 
 | Operation | Observable acceptance criterion |
 |---|---|
@@ -26,4 +26,4 @@ The acceptance result must distinguish on-chain rejection with a mined status-ze
 
 ## Evidence and cleanup
 
-Inspect `circuit-vectors.log` for the witness-only boundary cases. Read `result.json`, the public receipt files named in its manifest, and `pstack-checks.json`. The skill independently rereads and hashes the saved files after shutdown. It compares transaction senders, signed session digests, nullifiers, receipt status and block numbers for both entries. Record source revision, local modifications, proving parameters, timings and gas. A transaction hash without a matching receipt and unambiguous event does not establish admission. Verify cleanup of the owned Anvil and disposable build directory. Development setup, desktop timings and local block inclusion do not establish production setup security, mobile latency or public-network finality.
+Inspect `circuit-vectors.log` for the witness-only boundary cases. Read `result.json`, the public receipt files named in its manifest, and `pstack-checks.json`. The skill independently rereads and hashes the saved files after shutdown. It compares transaction senders, signed session digests, nullifiers, receipt status and block numbers for both entries. Inspect `benchmark-receipts.json` for mined `gasUsed` at each issuance, withdrawal and entrance, including failed transactions. Aggregate mint, initialization and both appends when measuring a new two-record SBT. Report one-time holder registration separately. Record source revision, local modifications, proving parameters, timings and gas. A transaction hash without a matching receipt and unambiguous event does not establish admission. Verify cleanup of the owned Anvil and disposable build directory. Development setup, desktop timings and local block inclusion do not establish production setup security, mobile latency or public-network finality.

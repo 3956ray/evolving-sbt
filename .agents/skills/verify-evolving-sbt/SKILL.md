@@ -26,6 +26,7 @@ Use the CLI's freshly spawned loopback node and its funded disposable accounts. 
 | Command option | Real user operation or simulation |
 |---|---|
 | `--feature private-admission` | Holder proves locally, two gate relayers compete to submit, issuer withdraws, verifier reads current state on Anvil |
+| `--feature admission-studio` | Holder opens rendered gate QR in Chromium, enrolls, proves locally, submits to two entrances, and sees the issuer revoke a pending proof. [Browser prerequisites and recipe](features/admission-studio.md) |
 | `--feature lifecycle` | Holder mints, attempts transfer and burns through the public ABI on Anvil |
 | `--feature initialization`, `growth`, `validity`, `authorization` | Foundry simulations with signed transitions, dedicated sender/time controls and the repository's tests |
 | `--feature qualification` | Foundry public registry and admission suites, including current qualification, correction and redemption |
@@ -34,7 +35,11 @@ The simulation routes verify named results in the structured suite output agains
 
 ## Evidence and cleanup
 
-Private admission requires real Groth16 proofs, mined success and failure receipts, state read-back, decoded public fields and a matching admission event before reporting an open gate. Use the [private admission recipe](features/private-admission.md) to interpret exactly what passed. Keep wallet openings, signing keys and private witness inputs out of the evidence. Inspect the saved result after the node exits. Deployment or a proof file alone is insufficient.
+Private admission requires real Groth16 proofs, mined success and failure receipts, state read-back, decoded public fields and a matching admission event before reporting an open gate. Use the [private admission recipe](features/private-admission.md) to interpret exactly what passed. `benchmark-receipts.json` ties the measured gas for enrollment, per-record issuance, withdrawal and gate transactions to their mined receipts. Compare the same operation, success status, fixture position, compiler and hardfork across builds.
+
+Browser verification preserves `browser-actions.json` with public submissions, timings and screenshots, plus a post-cleanup hash manifest. Name the wallet and device actually exercised. The local wallet and mobile viewport can both run on a desktop.
+
+Keep wallet openings, signing keys and private witness inputs out of the evidence. Inspect the saved result after the node exits. Deployment or a proof file alone is insufficient.
 
 For the lifecycle and simulation harness, inspect `actions.jsonl`, `report.json`, and the checksums in `sha256.json`. The lifecycle run also preserves its Anvil log. The helper stops its own subprocess, removes its temporary build and cache, and records closure. Leave the evidence and reusable local development setup cache intact. Results on Anvil describe this deployment, circuit, setup and toolchain.
 

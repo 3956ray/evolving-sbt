@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {
+    PrivateContributionAdmission,
+    IAdmissionHolderRoots,
+    IAdmissionVerifier
+} from "../src/v03/PrivateContributionAdmission.sol";
+import { IAdmissionState, IAdmissionStateErrors } from "../src/v03/IAdmissionState.sol";
 import { V02Fixture } from "./helpers/V02Fixture.sol";
 import { EvolvingSBT } from "../src/EvolvingSBT.sol";
 import { IEvolvingSBT } from "../src/interfaces/IEvolvingSBT.sol";
@@ -22,6 +28,42 @@ contract FixtureCompressor is IPoseidonPair, IPoseidonTriple, IPoseidonFive {
 
     function poseidon(uint256[5] calldata inputs) external pure returns (uint256) {
         return uint256(keccak256(abi.encode(inputs))) >> 8;
+    }
+}
+
+/// @dev Mirrors the public read surface of the original v0.3 observer.
+contract LegacyNamespaceReads {
+    ZkNamespaceState private immutable source;
+
+    constructor(ZkNamespaceState source_) {
+        source = source_;
+    }
+
+    function currentValidityRoot() external view returns (uint256) {
+        return source.currentValidityRoot();
+    }
+
+    function usesEnabled() external view returns (bool) {
+        return source.usesEnabled();
+    }
+
+    function isRecentRecordRoot(uint256 root) external view returns (bool) {
+        return source.isRecentRecordRoot(root);
+    }
+
+    function policyTag() external view returns (uint256) {
+        return source.policyTag();
+    }
+}
+
+contract LegacyPolicyReads is EvolvingSBT {
+    constructor(address admin) EvolvingSBT(admin) { }
+
+    function bind(ZkNamespaceState observer, bytes32 policy, address issuer, address controller)
+        external
+        onlyOwner
+    {
+        observer.bindPolicy(policy, issuer, controller);
     }
 }
 
@@ -136,6 +178,134 @@ contract PrivacyTreeStateTest is V02Fixture {
         state.onRevocation(token, 0, Registry.Target.Claim);
         vm.expectRevert(EvolvingSBT.NamespaceAlreadyRegistered.selector);
         PrivacyEvolvingSBT(address(sbt)).registerPrivateNamespace(NS, issuer, controller, "other", state);
+    }
+
+    function testAdmissionReadsUseCurrentPolicyAndValidityWithRecentArchive() public {
+        _append(1);
+        uint256 recent = state.currentRecordRoot();
+        uint256 current = state.currentValidityRoot();
+        _append(2);
+        assertEq(state.validateAdmissionRoots(recent, current), state.policyTag());
+        vm.expectRevert(IAdmissionStateErrors.InvalidArchiveRoot.selector);
+        state.validateAdmissionRoots(0, current);
+        vm.expectRevert(IAdmissionStateErrors.StaleValidityRoot.selector);
+        state.validateAdmissionRoots(recent, 0);
+        vm.prank(controller);
+        sbt.setPolicyControls(NS, true, false);
+        vm.expectRevert(IAdmissionStateErrors.UsesDisabled.selector);
+        state.validateAdmissionRoots(recent, current);
+        vm.prank(controller);
+        sbt.setPolicyControls(NS, false, true);
+        assertEq(state.validateAdmissionRoots(recent, current), state.policyTag());
+    }
+
+    function testAdmissionControlReadIndependentOfSpecificationUriSize() public {
+        bytes32 other = keccak256("long policy URI");
+        ZkNamespaceState second = ZkNamespaceState(
+            deployCode("ZkNamespaceState.sol:ZkNamespaceState", abi.encode(sbt, other, hash, hash, hash))
+        );
+        PrivacyEvolvingSBT(address(sbt))
+            .registerPrivateNamespace(other, issuer, controller, string(new bytes(4096)), second);
+        Registry secondRegistry = second.registry();
+        vm.prank(issuer);
+        secondRegistry.activate();
+        // Warm both read paths before comparing. Loading a four-kilobyte definition
+        // from storage would still require at least 128 extra warm SLOADs.
+        assertTrue(state.usesEnabled());
+        assertTrue(second.usesEnabled());
+        uint256 start = gasleft();
+        bool enabled = state.usesEnabled();
+        uint256 small = start - gasleft();
+        assertTrue(enabled);
+        start = gasleft();
+        enabled = second.usesEnabled();
+        uint256 large = start - gasleft();
+        assertTrue(enabled);
+        assertLt(large, small + 1000);
+    }
+
+    function testBurnClearsEachInitializedNamespace() public {
+        bytes32 other = keccak256("second namespace");
+        ZkNamespaceState second = ZkNamespaceState(
+            deployCode("ZkNamespaceState.sol:ZkNamespaceState", abi.encode(sbt, other, hash, hash, hash))
+        );
+        PrivacyEvolvingSBT(address(sbt)).registerPrivateNamespace(other, issuer, controller, "second", second);
+        uint256 empty = second.currentValidityRoot();
+        IEvolvingSBT.StateHead memory initial = sbt.stateOf(token, other);
+        EvolvingSBT.Evidence memory op;
+        bytes memory raw = abi.encode(op);
+        IEvolvingSBT.Transition memory change = IEvolvingSBT.Transition(
+            token,
+            other,
+            0,
+            sbt.hashState(initial),
+            0,
+            1,
+            sbt.previewTransition(token, other, op, IEvolvingSBT.NamespaceStatus.Active, 0),
+            keccak256(raw),
+            uint64(block.timestamp + 1 hours)
+        );
+        bytes memory auth =
+            abi.encode(EvolvingSBT.Authorization(_sig(CONTROLLER_KEY, sbt.transitionDigest(change)), ""));
+        vm.prank(holder);
+        sbt.applyTransition(change, raw, auth);
+        assertNotEq(second.currentValidityRoot(), empty);
+        vm.prank(holder);
+        sbt.burn(token);
+        assertEq(state.currentValidityRoot(), empty);
+        assertEq(second.currentValidityRoot(), empty);
+        assertEq(second.statusWord(token), 0);
+    }
+
+    function testEarlierCredentialUsesFullPolicyRead() public {
+        LegacyPolicyReads old = LegacyPolicyReads(
+            deployCode("PrivacyTreeState.t.sol:LegacyPolicyReads", abi.encode(address(this)))
+        );
+        ZkNamespaceState observer = ZkNamespaceState(
+            deployCode("ZkNamespaceState.sol:ZkNamespaceState", abi.encode(old, NS, hash, hash, hash))
+        );
+        bytes32 boundPolicy = old.registerNamespace(NS, issuer, controller, "legacy");
+        old.bind(observer, boundPolicy, issuer, controller);
+        Registry bound = observer.registry();
+        vm.prank(issuer);
+        bound.activate();
+        assertTrue(observer.usesEnabled());
+        vm.prank(controller);
+        old.setPolicyControls(NS, true, false);
+        assertFalse(observer.usesEnabled());
+    }
+
+    function testEarlierObserverUsesSeparateRootAndPolicyReads() public {
+        _append(1);
+        LegacyNamespaceReads old = new LegacyNamespaceReads(state);
+        PrivateContributionAdmission gate = new PrivateContributionAdmission(
+            IAdmissionHolderRoots(address(hash)),
+            IAdmissionState(address(old)),
+            IAdmissionVerifier(address(hash)),
+            bytes32("test-event"),
+            bytes32("test-benefit"),
+            1,
+            issuer
+        );
+        PrivateContributionAdmission.Session memory session = PrivateContributionAdmission.Session(
+            bytes32("north"), address(this), bytes32("nonce"), uint64(block.timestamp + 60)
+        );
+        bytes memory signature = _sig(ISSUER_KEY, gate.sessionDigest(session));
+        uint256[9] memory signals;
+        signals[1] = state.currentRecordRoot();
+        uint256[2] memory a;
+        uint256[2][2] memory b;
+        vm.expectRevert(IAdmissionStateErrors.StaleValidityRoot.selector);
+        gate.redeemPrivate(session, signature, a, b, a, signals);
+        signals[2] = state.currentValidityRoot();
+        vm.mockCall(address(hash), abi.encodeCall(IAdmissionHolderRoots.isRecentRoot, (0)), abi.encode(true));
+        vm.expectRevert(PrivateContributionAdmission.ContextMismatch.selector);
+        gate.redeemPrivate(session, signature, a, b, a, signals);
+        vm.prank(controller);
+        sbt.setPolicyControls(NS, false, false);
+        vm.expectRevert(IAdmissionStateErrors.UsesDisabled.selector);
+        gate.redeemPrivate(session, signature, a, b, a, signals);
+        assertFalse(gate.usedNonce(session.nonce));
     }
 
     function testLeanFrontierMatchesIndependentLevelReductionAndEvictsThe65thRoot() public {

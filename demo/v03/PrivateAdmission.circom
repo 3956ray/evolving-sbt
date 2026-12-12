@@ -1,7 +1,7 @@
 pragma circom 2.1.6;
 include "circomlib/circuits/poseidon.circom";
 include "circomlib/circuits/bitify.circom";
-include "circomlib/circuits/multiplexer.circom";
+include "circomlib/circuits/mux1.circom";
 
 // Lean membership paths omit promoted unary nodes. The wallet right-pads the
 // list of actual siblings; directions are relative to this compressed path.
@@ -20,9 +20,12 @@ template Membership(depth, lean) {
         left[i] <== nodes[i] + right[i] * (siblings[i] - nodes[i]);
         parent[i] <== Poseidon(2)([left[i], nodes[i] + siblings[i] - left[i]]);
         if (lean) {
-            used[i] * (used[i] - 1) === 0;
-            if (i > 0) {
-                used[i] * (1 - used[i - 1]) === 0;
+            // Starting at one, the flag may stay one or switch permanently
+            // to zero: in the scalar field x*(x-prev)=0 means x is 0 or prev.
+            if (i == 0) {
+                used[i] * (used[i] - 1) === 0;
+            } else {
+                used[i] * (used[i] - used[i - 1]) === 0;
             }
             nodes[i + 1] <== nodes[i] + used[i] * (parent[i] - nodes[i]);
         } else {
@@ -31,6 +34,25 @@ template Membership(depth, lean) {
         }
     }
     root <== nodes[depth];
+}
+
+// Select from exactly 32 entries using the five private index bits.
+// A 32-leaf binary mux needs 31 conditional selections.
+template Select32() {
+    signal input values[32];
+    signal input index;
+    signal output selected;
+    component bits = Num2Bits(5);
+    bits.in <== index;
+    signal nodes[63];
+    for (var i = 0; i < 32; i++) nodes[31 + i] <== values[i];
+    for (var level = 0; level < 5; level++) {
+        var width = 1 << (4 - level);
+        for (var i = width - 1; i < 2 * width - 1; i++) {
+            nodes[i] <== Mux1()([nodes[2 * i + 1], nodes[2 * i + 2]], bits.out[level]);
+        }
+    }
+    selected <== nodes[0];
 }
 
 // Both operands have been checked as 64-bit values at the call site.
@@ -117,19 +139,18 @@ template PrivateAdmission() {
         expiry[k].until <== recordUntil[k];
         expiry[k].deadline <== deadline;
 
-        // Multiplexer enforces that the private index selects one of 32 entries.
-        versions[k] = Multiplexer(2, 32);
-        versions[k].sel <== recordIndex[k];
-        experiences[k] = Multiplexer(1, 32);
-        experiences[k].sel <== expOrdinal[k];
+        versions[k] = Select32();
+        versions[k].index <== recordIndex[k];
+        experiences[k] = Select32();
+        experiences[k].index <== expOrdinal[k];
         for (var i = 0; i < 32; i++) {
-            versions[k].inp[i][0] <== status.out[65 + i];
-            versions[k].inp[i][1] <== status.out[97 + i];
-            experiences[k].inp[i][0] <== status.out[129 + i];
+            // Each term is boolean, so their sum is zero exactly when neither
+            // version flag is set. The separate on-chain masks stay unchanged.
+            versions[k].values[i] <== status.out[65 + i] + status.out[97 + i];
+            experiences[k].values[i] <== status.out[129 + i];
         }
-        versions[k].out[0] === 0;
-        versions[k].out[1] === 0;
-        experiences[k].out[0] === 0;
+        versions[k].selected === 0;
+        experiences[k].selected === 0;
 
         metadata[k] <== recordIndex[k] + expOrdinal[k] * 32 + recordUntil[k] * 1024;
         recLeaf[k] <== Poseidon(5)([3, policyTag, tokenId, holder, metadata[k]]);
