@@ -29,13 +29,14 @@ def cast(*args):
 
 
 @contextmanager
-def local_chain():
+def local_chain(*, steps_tracing=False):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "anvil.log"
         with path.open("w") as log:
             node = subprocess.Popen(
                 ["anvil", "--host", "127.0.0.1", "--port", "0", "--hardfork", "cancun",
-                 "--chain-id", "31337", "--timestamp", "1700000000", "--mnemonic", MNEMONIC],
+                 "--chain-id", "31337", "--timestamp", "1700000000", "--mnemonic", MNEMONIC,
+                 *(["--steps-tracing"] if steps_tracing else [])],
                 stdout=log, stderr=subprocess.STDOUT,
             )
             try:

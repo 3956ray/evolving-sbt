@@ -5,6 +5,8 @@ import { ContributionRevocationRegistry } from "../ContributionRevocationRegistr
 import { EvolvingSBT } from "../EvolvingSBT.sol";
 
 interface IRevocationObserver {
+    function onRegistryActivation() external;
+
     function onRevocation(uint256 tokenId, uint256 recordIndex, ContributionRevocationRegistry.Target kind)
         external;
 }
@@ -22,6 +24,10 @@ contract PrivacyRevocationRegistry is ContributionRevocationRegistry {
         IRevocationObserver observer_
     ) ContributionRevocationRegistry(sbt, ns, policy, issuer_, controller_) {
         observer = observer_;
+    }
+
+    function _afterActivation() internal override {
+        observer.onRegistryActivation();
     }
 
     function _afterRevocation(uint256 tokenId, uint256 recordIndex, Target kind) internal override {

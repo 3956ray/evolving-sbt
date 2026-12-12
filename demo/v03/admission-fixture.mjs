@@ -1,3 +1,4 @@
+import { withAdmissionContextCache } from "./admission-verifier.mjs";
 // Local acceptance through the public contract ABIs, using two separate Anvil relayers.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -31,14 +32,18 @@ function contractFactory(artifact, name, signer) {
     const art = artifact(name);
     return new ContractFactory(art.abi, art.bytecode.object, signer);
 }
-async function deployVerifier(folder, signer) {
+export async function deployVerifier(folder, signer, prepareContexts = false) {
+    const generated = fs.readFileSync(path.join(folder, "Verifier.sol"), "utf8");
+    const sources = { "Verifier.sol": { content: prepareContexts ? withAdmissionContextCache(generated) : generated } };
+    if (prepareContexts) {
+        const file = new URL("../../src/v03/AdmissionContextCache.sol", import.meta.url);
+        sources["AdmissionContextCache.sol"] = { content: fs.readFileSync(file, "utf8") };
+    }
     const compiled = JSON.parse(
         solc.compile(
             JSON.stringify({
                 language: "Solidity",
-                sources: {
-                    "Verifier.sol": { content: fs.readFileSync(path.join(folder, "Verifier.sol"), "utf8") },
-                },
+                sources,
                 settings: {
                     evmVersion: "cancun",
                     outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } },
@@ -84,7 +89,7 @@ export async function setupAdmission(provider, url, artifacts, bindParams, admis
         );
     }
     const bindVerifier = await deployVerifier(bindParams, issuer);
-    const verifier = await deployVerifier(admissionParams, issuer);
+    const verifier = await deployVerifier(admissionParams, issuer, true);
     const holders = await deploy(
         contractFactory(artifact, "HolderBindingRegistry", issuer),
         hashers[0].target,
@@ -116,7 +121,9 @@ export async function setupAdmission(provider, url, artifacts, bindParams, admis
             threshold,
             gateSigner.address,
         );
-        return { gate, eventId, threshold, scope: await gate.scope() };
+        const scope = await gate.scope();
+        const prepared = await (await verifier.prepareAdmissionContext(policyTag, scope, threshold)).wait();
+        return { gate, eventId, threshold, scope, preparation: prepared };
     }
     async function session(app, entrance, relayer) {
         const deadline = BigInt((await provider.getBlock("latest")).timestamp) + 1800n;

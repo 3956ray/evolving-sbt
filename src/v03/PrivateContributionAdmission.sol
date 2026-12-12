@@ -118,6 +118,36 @@ contract PrivateContributionAdmission is EIP712, IAdmissionStateErrors {
         uint256[2] calldata c,
         uint256[9] calldata signals
     ) external {
+        _redeem(s, signature, a, b, c, signals, false);
+    }
+
+    /// @notice The gate rebuilds five public inputs from its signed session and bound state.
+    /// @param rootsAndNullifier Holder root, record root, validity root, entitlement nullifier.
+    function redeemCompact(
+        Session calldata s,
+        bytes calldata signature,
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
+        uint256[4] calldata rootsAndNullifier
+    ) external {
+        uint256[9] memory signals;
+        signals[0] = rootsAndNullifier[0];
+        signals[1] = rootsAndNullifier[1];
+        signals[2] = rootsAndNullifier[2];
+        signals[5] = rootsAndNullifier[3];
+        _redeem(s, signature, a, b, c, signals, true);
+    }
+
+    function _redeem(
+        Session calldata s,
+        bytes calldata signature,
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
+        uint256[9] memory signals,
+        bool rebuildContext
+    ) private {
         if (block.timestamp > s.deadline) revert SessionExpired();
         if (msg.sender != s.relayer) revert InvalidRelayer();
         if (usedNonce[s.nonce]) revert NonceUsed();
@@ -129,10 +159,19 @@ contract PrivateContributionAdmission is EIP712, IAdmissionStateErrors {
         }
         uint256 policyTag = _validateState(signals[1], signals[2]);
         if (!holderRegistry.isRecentRoot(signals[0])) revert InvalidArchiveRoot();
-        if (
+        uint256 challenge = _challenge(digest, s.relayer);
+        if (rebuildContext) {
+            signals[3] = policyTag;
+            signals[4] = scope;
+            signals[6] = threshold;
+            signals[7] = s.deadline;
+            signals[8] = challenge;
+        } else if (
             signals[3] != policyTag || signals[4] != scope || signals[6] != threshold
-                || signals[7] != s.deadline || signals[8] != _challenge(digest, s.relayer)
-        ) revert ContextMismatch();
+                || signals[7] != s.deadline || signals[8] != challenge
+        ) {
+            revert ContextMismatch();
+        }
         if (!verifier.verifyProof(a, b, c, signals)) revert InvalidProof();
         usedNonce[s.nonce] = true;
         nullifierUsed[nullifier] = true;

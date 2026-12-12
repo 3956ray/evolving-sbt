@@ -143,6 +143,7 @@ async function wallet(c) {
         epoch++;
         signer = address = profile = held = undefined;
         el("wallet-proof").textContent = "";
+        delete el("wallet-status").dataset.timings;
     }
     async function choose(isMetaMask) {
         reset();
@@ -267,11 +268,14 @@ async function wallet(c) {
         identity();
         held = undefined;
         el("wallet-proof").textContent = "";
+        delete el("wallet-status").dataset.timings;
         if (!profile.token) throw Error("请先登记两项测试贡献");
         if (!sessionId) throw Error("请通过北门或南门二维码打开会话");
         const version = epoch;
+        const requestStart = performance.now();
         const [r, snapshot] = await Promise.all([api("/api/session/" + sessionId), api("/api/snapshot")]);
         const session = readSession(r, c);
+        const publicSyncMs = performance.now() - requestStart;
         status("正在本机生成 Groth16 资格证明…");
         const {
             a,
@@ -279,9 +283,11 @@ async function wallet(c) {
             c: pc,
             signals,
             ms,
+            timings,
         } = await admissionProof(profile.keys, { address, tokenId: profile.token }, snapshot, session);
         if (epoch !== version) throw Error("账户已更改，请重新生成证明");
         held = { a, b, c: pc, signals };
+        el("wallet-status").dataset.timings = JSON.stringify({ ...timings, publicSyncMs });
         el("wallet-proof").textContent = JSON.stringify(held, null, 2);
         status("证明已生成 · " + Math.round(ms) + " ms · 等待提交");
     }

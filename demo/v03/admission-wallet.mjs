@@ -131,3 +131,7 @@ export function proveAdmission(paramsDir, witness) {
         "threshold", "deadline", "sessionChallenge"
     ]);
 }
+// The gate recovers the five remaining Groth16 inputs from its own signed context.
+export function rootsAndNullifier(signals) {
+    return [signals[0], signals[1], signals[2], signals[5]];
+}

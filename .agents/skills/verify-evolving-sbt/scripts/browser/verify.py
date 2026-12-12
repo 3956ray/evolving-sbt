@@ -14,7 +14,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[4]
+ROOT = Path(os.environ.get("PSTACK_BROWSER_PROJECT", HERE.parents[4])).resolve()
 
 
 def drive(evidence):
@@ -26,12 +26,16 @@ def drive(evidence):
     report = {"feature": "F09", "mode": "headless Chromium, desktop and mobile viewport, disposable local wallets",
               "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "gitStatus": subprocess.check_output(["git", "status", "--short"], cwd=ROOT, text=True), "passed": False}
-    sources = [*sorted((ROOT / "demo/v03/studio").glob("*")), ROOT / "script/admission-studio.py",
+    sources = [*sorted((ROOT / "src").rglob("*.sol")), *sorted((ROOT / "demo/v03/studio").glob("*")), ROOT / "script/admission-studio.py",
                ROOT / "demo/v03/admission-fixture.mjs", ROOT / "demo/v03/admission-witness.mjs",
                ROOT / "demo/v03/PrivateAdmission.circom", ROOT / "demo/v03/HolderBind.circom",
-               HERE / "drive.mjs", HERE / "package-lock.json", Path(__file__)]
+               ROOT / "demo/v03/package-lock.json", ROOT / "demo/v03/web/package-lock.json"]
     report["sourceSha256"] = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sources if p.is_file()}
+    report["driverSha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in
+                              [HERE / "drive.mjs", HERE / "package-lock.json", Path(__file__)]}
+    report["tools"] = {tool: subprocess.check_output([tool, "--version"], text=True).splitlines()[0]
+                       for tool in ("node", "anvil", "forge")}
     try:
         with tempfile.TemporaryDirectory(prefix="erc8498-studio-") as scratch:
             with (evidence / "server.log").open("w") as log:
@@ -70,6 +74,17 @@ def drive(evidence):
         assert actions["passed"] and [row["reason"] for row in rows] == ["PrivateAdmitted", "NonceUsed", "AlreadyConsumed", "StaleValidityRoot"]
         assert [int(row["receipt"]["status"], 16) for row in rows] == [1, 0, 0, 0]
         assert rows[0]["publicProof"]["signals"][5] == rows[2]["publicProof"]["signals"][5]
+        proofs = actions["proving"]
+        assert sum(p["pageFirst"] for p in proofs) == 3
+        assert sum(not p["pageFirst"] for p in proofs) == int(os.environ.get("PSTACK_WARM_PROOFS", 0))
+        assert all(p["clickToProofMs"] > 0 and p["reportedMs"] > 0 for p in proofs)
+        if os.environ.get("PSTACK_REQUIRE_STAGES") == "1":
+            for proof in proofs:
+                stages = proof["stages"]
+                assert stages["witnessMs"] > 0 and stages["proveMs"] > 0
+                if not proof["pageFirst"]:
+                    assert stages["wasmCacheHit"] and stages["zkeyCacheHit"]
+        assert rows[0]["proveClickToReceiptMs"] >= rows[0]["clickToReceiptMs"] > 0
         assert report["scratchRemoved"] and report["serverStopped"]
         report["passed"] = True
     finally:

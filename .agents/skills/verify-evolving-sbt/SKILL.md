@@ -37,7 +37,7 @@ The simulation routes verify named results in the structured suite output agains
 
 Private admission requires real Groth16 proofs, mined success and failure receipts, state read-back, decoded public fields and a matching admission event before reporting an open gate. Use the [private admission recipe](features/private-admission.md) to interpret exactly what passed. `benchmark-receipts.json` ties the measured gas for enrollment, per-record issuance, withdrawal and gate transactions to their mined receipts. Compare the same operation, success status, fixture position, compiler and hardfork across builds.
 
-Browser verification preserves `browser-actions.json` with public submissions, timings and screenshots, plus a post-cleanup hash manifest. Name the wallet and device actually exercised. The local wallet and mobile viewport can both run on a desktop.
+Browser verification preserves `browser-actions.json` with public submissions, timings and screenshots, plus a post-cleanup hash manifest. For performance comparisons, select the same browser and chain toolchain, record page-first and repeat proof samples, and compare the successful transaction receipts. Use the [F09 measurement procedure](features/admission-studio.md#compare-browser-latency) and retain its raw observations. Name the wallet and device actually exercised. The local wallet and mobile viewport can both run on a desktop.
 
 Keep wallet openings, signing keys and private witness inputs out of the evidence. Inspect the saved result after the node exits. Deployment or a proof file alone is insufficient.
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { JsonRpcProvider, ZeroAddress, getAddress, parseEther, id } from "ethers";
 import { setupAdmission } from "../admission-fixture.mjs";
-import { syncAdmissionState, serializeAdmissionSnapshot } from "../admission-wallet.mjs";
+import { rootsAndNullifier, syncAdmissionState, serializeAdmissionSnapshot } from "../admission-wallet.mjs";
 
 export async function startChain(url, artifacts, binding, admission) {
     const provider = new JsonRpcProvider(url, undefined, {
@@ -90,16 +90,22 @@ export async function startChain(url, artifacts, binding, admission) {
         assert.ok(entry, "Unknown session");
         const { req } = entry;
         const gate = app.gate.connect(req.relayer);
-        const args = [req.s, req.sig, proof.a, proof.b, proof.c, proof.signals];
+        // The expanded wallet envelope and the four-word contract call must describe the same statement.
+        const context = [f.policyTag, app.scope, app.threshold, req.s.deadline, req.challenge];
+        assert.deepEqual([3, 4, 6, 7, 8].map(i => BigInt(proof.signals[i])), context.map(BigInt),
+            "Presentation fields do not match the signed gate session");
+        const args = [req.s, req.sig, proof.a, proof.b, proof.c, rootsAndNullifier(proof.signals)];
+        const preflightStart = performance.now();
         let rejection;
         try {
-            await gate.redeemPrivate.staticCall(...args);
+            await gate.redeemCompact.staticCall(...args);
         } catch (e) {
             if (!e.data) throw e;
             rejection = gate.interface.parseError(e.data)?.name;
             if (!rejection) throw e;
         }
-        const tx = await gate.redeemPrivate(...args, { gasLimit: 2000000 });
+        const broadcastStart = performance.now();
+        const tx = await gate.redeemCompact(...args, { gasLimit: 2000000 });
         let receipt;
         try {
             receipt = await tx.wait();
@@ -107,6 +113,7 @@ export async function startChain(url, artifacts, binding, admission) {
             if (!e.receipt) throw e;
             receipt = e.receipt;
         }
+        const receiptAt = performance.now();
         assert.equal(receipt.to, app.gate.target);
         assert.equal(receipt.from, req.relayer.address);
         const logs = receipt.logs.filter((l) => l.address === gate.target).map((l) => gate.interface.parseLog(l));
@@ -118,7 +125,7 @@ export async function startChain(url, artifacts, binding, admission) {
             assert.equal(logs.length, 0);
             if (!rejection) {
                 try {
-                    await gate.redeemPrivate.staticCall(...args, { blockTag: receipt.blockNumber });
+                    await gate.redeemCompact.staticCall(...args, { blockTag: receipt.blockNumber });
                 } catch (e) {
                     if (e.data) rejection = gate.interface.parseError(e.data)?.name;
                 }
@@ -130,6 +137,8 @@ export async function startChain(url, artifacts, binding, admission) {
             tx: tx.hash,
             block: receipt.blockNumber,
             gasUsed: String(receipt.gasUsed),
+            preflightMs: broadcastStart - preflightStart,
+            broadcastToReceiptMs: receiptAt - broadcastStart,
             from: receipt.from,
             to: receipt.to,
             calldata: tx.data,

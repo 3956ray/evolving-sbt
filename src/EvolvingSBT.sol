@@ -199,11 +199,15 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
         NamespacePolicy storage p = _policy(namespace);
         if (msg.sender != p.controller) revert NotController();
         if (p.live.updatesEnabled == updatesEnabled && p.live.usesEnabled == usesEnabled) return;
+        bool usesChanged = p.live.usesEnabled != usesEnabled;
         p.live.epoch += 1;
         p.live.updatesEnabled = updatesEnabled;
         p.live.usesEnabled = usesEnabled;
         emit PolicyControlsChanged(namespace, p.policyId, p.live.epoch, updatesEnabled, usesEnabled);
+        if (usesChanged) _afterUsesChanged(namespace, usesEnabled);
     }
+
+    function _afterUsesChanged(bytes32, bool) internal virtual { }
 
     function stateOf(uint256 tokenId, bytes32 namespace) external view returns (StateHead memory) {
         _requireOwned(tokenId);

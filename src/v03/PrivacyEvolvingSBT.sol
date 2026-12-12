@@ -7,6 +7,7 @@ import { ZkNamespaceState } from "./ZkNamespaceState.sol";
 /// @notice Each privacy-enabled namespace installs its state observer at registration. It cannot be replaced.
 contract PrivacyEvolvingSBT is EvolvingSBT {
     mapping(bytes32 namespace => ZkNamespaceState observer) public privacyState;
+    mapping(bytes32 namespace => ZkNamespaceState observer) private _policySubscribers;
     mapping(uint256 tokenId => ZkNamespaceState[] observers) private _initializedObservers;
 
     error InvalidObserver();
@@ -34,6 +35,19 @@ contract PrivacyEvolvingSBT is EvolvingSBT {
     /// @dev Avoids returning historical definition metadata on the redemption path.
     function privateUsesEnabled(bytes32 ns) external view returns (bool) {
         return _policy(ns).live.usesEnabled;
+    }
+
+    /// @dev Only the immutable bound observer can opt in; earlier observers keep polling.
+    function subscribePolicyUses(bytes32 ns) external returns (bool currentUsesEnabled) {
+        ZkNamespaceState state = privacyState[ns];
+        if (msg.sender != address(state)) revert InvalidObserver();
+        _policySubscribers[ns] = state;
+        return _policy(ns).live.usesEnabled;
+    }
+
+    function _afterUsesChanged(bytes32 ns, bool enabled) internal override {
+        ZkNamespaceState observer = _policySubscribers[ns];
+        if (address(observer) != address(0)) observer.onPolicyUsesChanged(enabled);
     }
 
     function _afterTransition(uint256 tokenId, bytes32 ns, Evidence memory evidence, StateHead memory next)

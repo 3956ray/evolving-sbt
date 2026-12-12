@@ -12,6 +12,7 @@ import { IAdmissionState, IAdmissionStateReader } from "./IAdmissionState.sol";
 
 interface IPrivatePolicyControl {
     function privateUsesEnabled(bytes32 namespace) external view returns (bool);
+    function subscribePolicyUses(bytes32 namespace) external returns (bool);
 }
 
 /// @dev Deployed code contains STOP followed by the 16 immutable sibling defaults.
@@ -36,9 +37,15 @@ contract ZkNamespaceState is IRevocationObserver, IAdmissionState, IERC165 {
     IPoseidonFive public immutable recordHasher;
     uint256 public immutable sourceChain;
     bytes32 public policyId;
-    uint256 public policyTag;
+    // The canonical policy tag is a 248-bit digest. Its unused high bits hold
+    // the source configuration, so redemption reads the tag and controls together.
+    uint256 private constant TAG_MASK = type(uint248).max;
+    uint256 private constant NARROW_READ = 1 << 248;
+    uint256 private constant SUBSCRIBED = 1 << 249;
+    uint256 private constant POLICY_ENABLED = 1 << 250;
+    uint256 private constant REGISTRY_ACTIVE = 1 << 251;
+    uint256 private _policyState;
     PrivacyRevocationRegistry public registry;
-    bool private _narrowPolicyRead;
 
     TreeState.Archive private _records;
     address private immutable _emptyNodes;
@@ -92,23 +99,47 @@ contract ZkNamespaceState is IRevocationObserver, IAdmissionState, IERC165 {
     function bindPolicy(bytes32 policy, address issuer, address controller) external onlyCredential {
         if (address(registry) != address(0)) revert InvalidConfiguration();
         policyId = policy;
-        policyTag = uint256(keccak256(abi.encode(sourceChain, credential, namespace, policy))) >> 8;
-        // The observer can also bind to earlier credential code that only exposes policyOf.
-        try IPrivatePolicyControl(address(credential)).privateUsesEnabled(namespace) returns (bool) {
-            _narrowPolicyRead = true;
-        } catch { }
+        uint256 config = uint256(keccak256(abi.encode(sourceChain, credential, namespace, policy))) >> 8;
+        // Older sources lack the atomic subscription hook; read their controls live.
+        IPrivatePolicyControl source = IPrivatePolicyControl(address(credential));
+        try source.subscribePolicyUses(namespace) returns (bool enabled) {
+            config |= SUBSCRIBED;
+            if (enabled) config |= POLICY_ENABLED;
+        } catch {
+            try source.privateUsesEnabled(namespace) returns (bool) {
+                config |= NARROW_READ;
+            } catch { }
+        }
+        _policyState = config;
         registry = new PrivacyRevocationRegistry(credential, namespace, policy, issuer, controller, this);
     }
 
+    function policyTag() public view returns (uint256) {
+        return _policyState & TAG_MASK;
+    }
+
     function usesEnabled() public view returns (bool) {
-        if (block.chainid != sourceChain || address(registry) == address(0) || !registry.activated()) {
-            return false;
-        }
-        if (_narrowPolicyRead) {
+        return _usesEnabled(_policyState);
+    }
+
+    function _usesEnabled(uint256 config) private view returns (bool) {
+        if (block.chainid != sourceChain || config & REGISTRY_ACTIVE == 0) return false;
+        if (config & SUBSCRIBED != 0) return config & POLICY_ENABLED != 0;
+        if (config & NARROW_READ != 0) {
             return IPrivatePolicyControl(address(credential)).privateUsesEnabled(namespace);
         }
         (, IEvolvingSBT.PolicyStatus memory live) = credential.policyOf(namespace, policyId);
         return live.usesEnabled;
+    }
+
+    function onRegistryActivation() external {
+        if (msg.sender != address(registry)) revert UnauthorizedSource();
+        _policyState |= REGISTRY_ACTIVE;
+    }
+
+    function onPolicyUsesChanged(bool enabled) external onlyCredential {
+        if (enabled) _policyState |= POLICY_ENABLED;
+        else _policyState &= ~POLICY_ENABLED;
     }
 
     function supportsInterface(bytes4 id) external pure returns (bool) {
@@ -120,10 +151,11 @@ contract ZkNamespaceState is IRevocationObserver, IAdmissionState, IERC165 {
         view
         returns (uint256)
     {
-        if (!usesEnabled()) revert UsesDisabled();
+        uint256 config = _policyState;
+        if (!_usesEnabled(config)) revert UsesDisabled();
         if (validityRoot != currentValidityRoot) revert StaleValidityRoot();
         if (!_records.recent(recordRoot)) revert InvalidArchiveRoot();
-        return policyTag;
+        return config & TAG_MASK;
     }
 
     /// @dev The source supplies the accepted history slots, not a caller-selected archive leaf.
@@ -140,7 +172,8 @@ contract ZkNamespaceState is IRevocationObserver, IAdmissionState, IERC165 {
             _correctedOrdinals[tokenId][index] = ordinal + 1;
         }
         uint256 meta = uint256(index) | (uint256(ordinal) << 5) | (uint256(record.validUntil) << 10);
-        uint256 leaf = recordHasher.poseidon([uint256(3), policyTag, tokenId, uint160(record.subject), meta]);
+        uint256 leaf =
+            recordHasher.poseidon([uint256(3), policyTag(), tokenId, uint160(record.subject), meta]);
         uint256 root = _records.append(pairHasher, 20, leaf);
         emit RecordArchived(tokenId, record.subject, index, ordinal, record.validUntil, leaf, root);
         if (correcting) _writeWord(tokenId, statusWord[tokenId] | (uint256(1) << (65 + uint256(replaced))));

@@ -77,6 +77,7 @@ def generate_parameters():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=Path, help="new directory to retain public receipts and manifest")
+    parser.add_argument("--native-verifier", type=Path, help="Optional locally built gnark admission verifier")
     args = parser.parse_args()
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     evidence = (args.evidence or ROOT.parent / "verification-evidence" / (timestamp + "-private-admission")).resolve()
@@ -98,7 +99,7 @@ def main():
             artifacts = Path(scratch) / "out"
             env = dict(os.environ, FOUNDRY_OUT=str(artifacts), FOUNDRY_CACHE_PATH=scratch + "/cache")
             subprocess.run(["forge", "build", "--skip", "test", "script"], env=env, cwd=ROOT, check=True)
-            with LOCAL_CHAIN() as url:
+            with LOCAL_CHAIN(steps_tracing=True) as url:
                 command = ["node", "admission-scenario.mjs", url, str(artifacts),
                            str(bind), str(admission), str(evidence)]
                 with (evidence / "actions.log").open("w") as log, subprocess.Popen(
@@ -110,6 +111,9 @@ def main():
                     if driver.wait():
                         raise RuntimeError("Admission scenario failed; see " + str(log.name))
                 subprocess.run(["node", "benchmark-receipts.mjs", url, str(artifacts), str(evidence)],
+                               cwd=DEMO, check=True)
+                subprocess.run(["node", "profile-verifier.mjs", url, str(admission), str(evidence),
+                                *([str(args.native_verifier.resolve())] if args.native_verifier else [])],
                                cwd=DEMO, check=True)
         report.update(json.loads((evidence / "scenario.json").read_text()))
         report["passed"] = True
@@ -129,8 +133,10 @@ def main():
         sources = sorted((ROOT / "src").rglob("*.sol")) + [Path(__file__), ROOT / "script/admission-gas.py",
             DEMO / "admission-scenario.mjs", DEMO / "admission-wallet.mjs", DEMO / "PrivateAdmission.circom",
             DEMO / "admission-fixture.mjs", DEMO / "admission-witness.mjs", DEMO / "benchmark-receipts.mjs",
+            DEMO / "redemption-profile.mjs", DEMO / "profile-verifier.mjs", DEMO / "admission-verifier.mjs",
             DEMO / "HolderBind.circom", DEMO / "circuit-vectors.mjs", DEMO / "circuit-vector-fixture.mjs",
-            DEMO / "package-lock.json"]
+            DEMO / "package-lock.json", DEMO / "native-verifier/main.go", DEMO / "native-verifier/go.mod",
+            DEMO / "native-verifier/go.sum"]
         report["sourceSha256"] = {str(p.relative_to(ROOT)): checksum(p) for p in sources if p.is_file()}
         report["evidenceSha256"] = {p.name: checksum(p) for p in sorted(evidence.iterdir()) if p.is_file()}
         report["passed"] &= report["localChainStopped"] and report["scratchRemoved"]

@@ -11,6 +11,7 @@ import {
     deriveAdmissionKeys,
     proveAdmission,
     proveBinding,
+    rootsAndNullifier,
     syncAdmissionState,
 } from "./admission-wallet.mjs";
 
@@ -25,7 +26,7 @@ function pass(label) {
     console.log("PASS", label);
 }
 async function run(provider) {
-    const { alice, bob, north, south, holders, sbt, state, registry, policyTag, verifier, ledger, session, transition, emptyRecord, record, ns } = await setupAdmission(provider, url, artifacts, bindParams, admissionParams);
+    const { alice, bob, north, south, controller, holders, sbt, state, registry, policyTag, verifier, ledger, session, transition, emptyRecord, record, ns } = await setupAdmission(provider, url, artifacts, bindParams, admissionParams);
     const event = await ledger("conference");
     const nextEvent = await ledger("second conference");
     const oneItem = await ledger("one contribution", 1);
@@ -85,16 +86,20 @@ async function run(provider) {
         });
         return args;
     }
-    function params(req, p) {
-        return [req.s, req.sig, ...p];
+    function compactParams(req, p) {
+        return [req.s, req.sig, ...p.slice(0, 3), rootsAndNullifier(p[3])];
     }
     function checkError(contract, name) {
         return (error) => error.data === contract.interface.getError(name).selector;
     }
     async function retryReason(app, req, p, name) {
         await assert.rejects(
-            app.gate.connect(req.relayer).redeemPrivate.staticCall(...params(req, p)),
+            app.gate.connect(req.relayer).redeemPrivate.staticCall(req.s, req.sig, ...p),
             checkError(app.gate, name),
+        );
+        await assert.rejects(
+            app.gate.connect(req.relayer).redeemCompact.staticCall(...compactParams(req, p)),
+            checkError(app.gate, name === "ContextMismatch" ? "InvalidProof" : name),
         );
     }
     async function minedReceipt(tx) {
@@ -113,10 +118,15 @@ async function run(provider) {
         assert.equal(receipt.to, app.gate.target);
         const data = (await provider.getTransaction(tx.hash)).data;
         const decoded = app.gate.interface.parseTransaction({ data });
-        assert.equal(decoded.name, "redeemPrivate");
-        assert.deepEqual(decoded.args.signals.map(BigInt), proof[3].map(BigInt));
+        assert.equal(decoded.name, "redeemCompact");
+        const [holderRoot, recordRoot, validityRoot, nullifier] = decoded.args.rootsAndNullifier;
+        const publicSignals = [
+            holderRoot, recordRoot, validityRoot, policyTag, app.scope, nullifier,
+            BigInt(app.threshold), decoded.args.s.deadline, await app.gate.challengeOf(decoded.args.s.toArray()),
+        ];
+        assert.deepEqual(publicSignals, proof[3].map(BigInt));
         const fields = decoded.fragment.inputs.map((v) => v.name);
-        assert.deepEqual(fields, ["s", "signature", "a", "b", "c", "signals"]);
+        assert.deepEqual(fields, ["s", "signature", "a", "b", "c", "rootsAndNullifier"]);
         const logs = receipt.logs.map((log) => {
             assert.equal(log.address, app.gate.target);
             return app.gate.interface.parseLog(log);
@@ -144,13 +154,13 @@ async function run(provider) {
             session: req.s,
             sessionDigest: req.digest,
             proof: proof.slice(0, 3),
-            publicSignals: proof[3],
+            publicSignals,
             event: status ? "PrivateAdmitted" : null,
         });
         return receipt;
     }
     async function send(app, req, p, label, status) {
-        const tx = await app.gate.connect(req.relayer).redeemPrivate(...params(req, p), { gasLimit: 2000000 });
+        const tx = await app.gate.connect(req.relayer).redeemCompact(...compactParams(req, p), { gasLimit: 2000000 });
         return inspect(app, req, p, tx, label, status);
     }
 
@@ -186,7 +196,8 @@ async function run(provider) {
         [n, pn],
         [s, ps],
     ]) {
-        await event.gate.connect(req.relayer).redeemPrivate.staticCall(...params(req, p));
+        await event.gate.connect(req.relayer).redeemPrivate.staticCall(req.s, req.sig, ...p);
+        await event.gate.connect(req.relayer).redeemCompact.staticCall(...compactParams(req, p));
     }
     await provider.send("evm_setAutomine", [false]);
     let pending;
@@ -196,7 +207,7 @@ async function run(provider) {
                 [n, pn],
                 [s, ps],
             ].map(([req, p]) =>
-                event.gate.connect(req.relayer).redeemPrivate(...params(req, p), { gasLimit: 2000000 }),
+                event.gate.connect(req.relayer).redeemCompact(...compactParams(req, p), { gasLimit: 2000000 }),
             ),
         );
         await provider.send("evm_mine", []);
@@ -285,6 +296,12 @@ async function run(provider) {
     await send(event, reissuedReq, reissued, "reissued-token", 0);
     assert.equal(await event.gate.usedNonce(reissuedReq.s.nonce), false);
     pass("reissued-sbt-same-holder-same-spent-entitlement");
+    for (const enabled of [false, true]) {
+        const receipt = await (await sbt.connect(controller).setPolicyControls(ns, true, enabled)).wait();
+        assert.equal(receipt.status, 1);
+        assert.equal(await state.usesEnabled(), enabled);
+    }
+    pass("policy-disabling-and-reenabling-reached-namespace-atomically");
     save("revocations", { bob: bobRevoke.toJSON(), alice: aliceRevoke.toJSON() });
     save("scenario", {
         checks,

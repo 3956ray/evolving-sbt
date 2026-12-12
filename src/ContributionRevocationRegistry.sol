@@ -87,7 +87,10 @@ contract ContributionRevocationRegistry is IContributionRevocationReads, IERC165
         if (activated) revert AlreadyActivated();
         activated = true;
         emit Activated(msg.sender);
+        _afterActivation();
     }
+
+    function _afterActivation() internal virtual { }
 
     function setClaimRevoker(address account, bool enabled) external onRegistryChain {
         if (msg.sender != issuer) revert Unauthorized();

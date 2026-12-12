@@ -67,6 +67,29 @@ contract LegacyPolicyReads is EvolvingSBT {
     }
 }
 
+contract LegacyNarrowPolicyReads is LegacyPolicyReads {
+    constructor(address admin) LegacyPolicyReads(admin) { }
+
+    function privateUsesEnabled(bytes32 ns) external view returns (bool) {
+        return _policy(ns).live.usesEnabled;
+    }
+}
+
+/// @dev A previously deployed observer never subscribes to change callbacks.
+contract PollingPolicyObserver {
+    PrivacyEvolvingSBT public immutable credential;
+    bytes32 public immutable namespace;
+
+    constructor(PrivacyEvolvingSBT source, bytes32 ns) {
+        credential = source;
+        namespace = ns;
+    }
+
+    function bindPolicy(bytes32, address, address) external view {
+        require(msg.sender == address(credential));
+    }
+}
+
 contract PrivacyTreeStateTest is V02Fixture {
     using TreeState for TreeState.Archive;
 
@@ -199,6 +222,69 @@ contract PrivacyTreeStateTest is V02Fixture {
         assertEq(state.validateAdmissionRoots(recent, current), state.policyTag());
     }
 
+    function testOnlyBoundSourcesCanNotifyAndFailedPolicyNotificationRollsBack() public {
+        vm.expectRevert(ZkNamespaceState.UnauthorizedSource.selector);
+        state.onRegistryActivation();
+        vm.expectRevert(ZkNamespaceState.UnauthorizedSource.selector);
+        state.onPolicyUsesChanged(false);
+        vm.expectRevert(PrivacyEvolvingSBT.InvalidObserver.selector);
+        PrivacyEvolvingSBT(address(sbt)).subscribePolicyUses(NS);
+
+        bytes memory error = abi.encodeWithSignature("ObserverFailure()");
+        vm.mockCallRevert(address(state), abi.encodeCall(state.onPolicyUsesChanged, (false)), error);
+        vm.expectRevert(error);
+        vm.prank(controller);
+        sbt.setPolicyControls(NS, false, false);
+        assertTrue(state.usesEnabled());
+        (, IEvolvingSBT.PolicyStatus memory live) = sbt.policyOf(NS, policy);
+        assertTrue(live.usesEnabled && live.updatesEnabled);
+        assertEq(live.epoch, 1);
+    }
+
+    function testActivationNotificationRollsBackAndCannotEnablePausedPolicy() public {
+        bytes32 ns = keccak256("another namespace");
+        ZkNamespaceState observer = ZkNamespaceState(
+            deployCode("ZkNamespaceState.sol:ZkNamespaceState", abi.encode(sbt, ns, hash, hash, hash))
+        );
+        PrivacyEvolvingSBT(address(sbt)).registerPrivateNamespace(ns, issuer, controller, "second", observer);
+        Registry bound = observer.registry();
+        vm.prank(controller);
+        sbt.setPolicyControls(ns, true, false);
+        uint256 expectedTag = uint256(keccak256(abi.encode(block.chainid, sbt, ns, observer.policyId()))) >> 8;
+        assertEq(observer.policyTag(), expectedTag);
+        bytes memory error = abi.encodeWithSignature("ObserverFailure()");
+        vm.mockCallRevert(address(observer), abi.encodeCall(observer.onRegistryActivation, ()), error);
+        vm.expectRevert(error);
+        vm.prank(issuer);
+        bound.activate();
+        assertFalse(bound.activated());
+        assertFalse(observer.usesEnabled());
+        vm.clearMockedCalls();
+        vm.prank(issuer);
+        bound.activate();
+        assertFalse(observer.usesEnabled());
+        assertEq(observer.policyTag(), expectedTag);
+        vm.prank(controller);
+        sbt.setPolicyControls(ns, true, true);
+        assertTrue(observer.usesEnabled());
+        assertEq(observer.policyTag(), expectedTag);
+        vm.chainId(block.chainid + 1);
+        assertFalse(observer.usesEnabled());
+    }
+
+    function testEarlierObserversCanPollPolicyWithoutSubscribing() public {
+        bytes32 ns = keccak256("polling namespace");
+        PrivacyEvolvingSBT source = PrivacyEvolvingSBT(address(sbt));
+        PollingPolicyObserver old = new PollingPolicyObserver(source, ns);
+        source.registerPrivateNamespace(ns, issuer, controller, "legacy", ZkNamespaceState(address(old)));
+        vm.prank(controller);
+        source.setPolicyControls(ns, false, false);
+        assertFalse(source.privateUsesEnabled(ns));
+        vm.prank(controller);
+        source.setPolicyControls(ns, true, true);
+        assertTrue(source.privateUsesEnabled(ns));
+    }
+
     function testAdmissionControlReadIndependentOfSpecificationUriSize() public {
         bytes32 other = keccak256("long policy URI");
         ZkNamespaceState second = ZkNamespaceState(
@@ -261,6 +347,17 @@ contract PrivacyTreeStateTest is V02Fixture {
         LegacyPolicyReads old = LegacyPolicyReads(
             deployCode("PrivacyTreeState.t.sol:LegacyPolicyReads", abi.encode(address(this)))
         );
+        _checkOlderCredentialUpdates(old);
+    }
+
+    function testEarlierCredentialWithNarrowGetterRemainsLive() public {
+        LegacyPolicyReads old = LegacyPolicyReads(
+            deployCode("PrivacyTreeState.t.sol:LegacyNarrowPolicyReads", abi.encode(address(this)))
+        );
+        _checkOlderCredentialUpdates(old);
+    }
+
+    function _checkOlderCredentialUpdates(LegacyPolicyReads old) private {
         ZkNamespaceState observer = ZkNamespaceState(
             deployCode("ZkNamespaceState.sol:ZkNamespaceState", abi.encode(old, NS, hash, hash, hash))
         );

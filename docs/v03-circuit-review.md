@@ -39,3 +39,29 @@ node demo/v03/compare-admission-circuits.mjs "$BEFORE_BUNDLE" "$AFTER_BUNDLE" > 
 ```
 
 本轮本地证据目录为仓库上一级的 `verification-evidence/v03-circuit-review.FtzkcAQ1/`。属于项目内的功能复核和局部逻辑等价分析；整套电路没有经过独立密码学审计。选择根、交易发送方、公开资格集合和网络观察都会影响实际匿名性。钥匙备份、真实手机性能和生产可信设置需要另外验收。
+
+## 浏览器钱包出证
+
+以 `17fb89d` 的浏览器钱包为基线。本次使用同一套入场电路、WASM、zkey 和九个公开输入。钱包并发读取公共 WASM、zkey 与证明库，在本页内复用两份参数。入场证明在资源合适、允许 Blob Worker 执行 WASM 的浏览器中使用 snarkjs 的工作线程池。见证仍在当前钱包内生成，证明使用新的 Groth16 随机数。每次请求重新核对当前快照并选择有效贡献。登记的小电路沿用单线程。计时数据供钱包本地显示，提交到闸机的字段仍为 `a,b,c,signals`。[snarkjs 0.7.6 的出证实现](https://github.com/iden3/snarkjs/blob/v0.7.6/src/groth16_fullprove.js)
+
+在 Apple M2 Pro、Chromium 145.0.7632.6、12 个逻辑核心、普通 localhost、`crossOriginIsolated=false` 下，为两个不相邻的贡献生成真实证明。每个版本启动四个全新的浏览器上下文。每个上下文依次生成一次首次证明和两次新会话的热证明。两版各 12 份证明都核对九个公开输入，并用对应验证密钥独立验真。
+
+| 钱包 SDK 出证墙钟时间 | 17fb89d 中位数 / P95 | 优化后中位数 / P95 | 中位数降幅 |
+|---|---:|---:|---:|
+| 新页面首次出证（4 次） | 6,464.7 / 6,515.4 ms | 1,076.5 / 1,110.0 ms | 83.3% |
+| 同页后续出证（8 次） | 6,328.1 / 6,523.6 ms | 939.8 / 955.9 ms | 85.1% |
+
+首次出证的中位数分项为快照重建 6.7 ms、选择记录与组装见证 0.35 ms、加载证明库 22.3 ms、加载 WASM 13.7 ms、加载 zkey 19.5 ms、计算 WTNS 57.6 ms、Groth16 出证 989.0 ms、序列化与公开输入比对 0.1 ms。三个加载操作并发。后续出证时 Groth16 中位数为 875.5 ms，WTNS 为 57.8 ms。热证明的参数 HTTP 实体传输从 15,734,911 字节降为零。基线在保持 snarkjs 原调用和参数不变的条件下，在其两处 await 前后加入时间戳，首次 Groth16 阶段含 zkey 读取的中位数为 6,376.4 ms。基准仅衡量已取得公共快照之后的钱包 SDK 调用。扫码、拉取快照、提交交易与等待回执由独立 F09 浏览器验收计时。P95 取最近秩，小样本下等于最大值。真机手机和主网未纳入这组测量。
+
+另做两组单变量检查。在历史钱包中只开启工作线程，首次和后续出证为 1,314.7 ms 和 1,042.2 ms，两次都重新读取参数。在新钱包上用 CSP 禁止 Worker，钱包自动选择单线程，首次和后续耗时为 6,241.3 ms 和 6,292.7 ms。四份证明全部验证通过。这四个样本说明本机主要的提速来自并行出证，参数缓存在后续请求中节省下载。
+
+在根目录完成 F09 的 Chromium 与开发参数准备后运行下列命令。`ADMISSION_BUNDLE` 指向 `script/demo-private-admission.py` 生成的入场电路参数目录。每次测量使用新的输出路径。合成见证仅用于本地基准，输出 JSON 保存计时、参数资源大小和验证通过数。
+
+```sh
+node demo/v03/browser-prover-bench.mjs "$ADMISSION_BUNDLE" baseline.json baseline 4 2
+node demo/v03/browser-prover-bench.mjs "$ADMISSION_BUNDLE" candidate.json candidate 4 2
+node demo/v03/browser-prover-bench.mjs "$ADMISSION_BUNDLE" blocked.json candidate-blocked 1 1
+node demo/v03/browser-prover-bench.mjs "$ADMISSION_BUNDLE" workers-only.json baseline-workers 1 1
+```
+
+本轮独立浏览器测量记录在仓库上一级的 `verification-evidence/browser-prover-17fb89d/`。该结果针对钱包出证耗时，链上验证及 gas 使用 F08 的交易回执衡量。

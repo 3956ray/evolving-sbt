@@ -31,3 +31,25 @@ python3 script/admission-studio.py --port 4183 --lan <电脑的私有IPv4> --cer
 python3 .agents/skills/verify-evolving-sbt/scripts/verify.py --feature private-admission
 python3 .agents/skills/verify-evolving-sbt/scripts/verify.py --feature admission-studio
 ```
+
+## 分开复测出证、验真和核销
+
+| 指标 | 基线 `17fb89d` | 优化后 |
+|---|---:|---:|
+| Chromium 新页面，点击出证到证明就绪，中位数 | 6,286 ms | 1,154 ms |
+| 同一页面重新出证，中位数 | 6,259 ms | 996 ms |
+| 成功核销，Anvil 实际回执 gas 中位数 | 364,529 | 333,796 |
+
+每版在同一台 M2 Pro 上启动三次独立的工作台，记录 9 次新页面出证、12 次同页重新出证和 3 笔成功核销。钱包仅在本地浏览器保留公开参数。更换会话或链上状态后都会重新计算见证。F09 的 `browser-actions.json` 保存各阶段耗时，F08 的 `redemption-profile.json` 把成功交易分解到验证器、状态检查、写入和 calldata。[浏览器实验](../../../docs/v03-circuit-review.md) · [交易和部署成本](../../../docs/v03-contract-review.md)
+
+F08 默认对同一组真实证明分别运行 snarkjs 和本地合约只读验真。需要单独部署低延迟本地复核服务的评审者，也可使用仓库中的 gnark 命令行工具。它在一个进程中载入可信验证密钥、预计算固定配对项，从标准输入验证公开证明。链上合约仍在交易执行时检查最新撤销状态和两门共享的核销记录。
+
+从仓库根目录运行以下命令。Go 1.26.8 或更新版本仅用于这个可选工具。编译使用仓库锁定的模块。
+
+```sh
+go -C demo/v03/native-verifier build -mod=readonly -trimpath -o /tmp/erc8498-admission-verifier .
+python3 .agents/skills/verify-evolving-sbt/scripts/verify.py --feature private-admission \
+  --native-verifier /tmp/erc8498-admission-verifier
+```
+
+结果中的 `verifier-profile.json` 给出四个方法的逐次耗时、中位数和 P95。原生复核包含向本地子进程发送公开证明和读取判断的耗时，冷启动含首次验真单列。一次本地复测中，36 次热态 snarkjs / gnark 验真中位数分别为 8.77 / 0.97 ms。两者只回答给定证明和公开输入在指定验证密钥下是否一致。独立复核使用与部署匹配的可信验证密钥，切勿从出示方接受自选密钥。[gnark BN254 验真接口](https://pkg.go.dev/github.com/consensys/gnark/backend/groth16/bn254)

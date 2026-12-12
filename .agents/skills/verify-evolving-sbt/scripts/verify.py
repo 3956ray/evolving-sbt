@@ -25,10 +25,10 @@ MATCHES = {
 }
 
 
-def verify_private_admission(evidence):
+def verify_private_admission(evidence, native_verifier=None):
     """Check independently preserved, public evidence after the product launcher exits."""
     subprocess.run([sys.executable, str(ROOT / "script/demo-private-admission.py"),
-                    "--evidence", str(evidence)], cwd=ROOT, check=True)
+                    "--evidence", str(evidence), *(["--native-verifier", str(native_verifier.resolve())] if native_verifier else [])], cwd=ROOT, check=True)
     report_file = evidence / "result.json"
     report = json.loads(report_file.read_text())
     checks = []
@@ -45,7 +45,8 @@ def verify_private_admission(evidence):
         required = {"scenario.json", "race-north.json", "race-south.json", "wrong-proof.json",
                     "revocations.json", "stale-after-other-revocation.json", "fresh-same-session.json",
                     "stale-own-contribution.json", "one-surviving-contribution.json", "first-record-pair.json",
-                    "alternate-record-pair.json", "reissued-token.json", "circuit-vectors.log", "benchmark-receipts.json"}
+                    "alternate-record-pair.json", "reissued-token.json", "circuit-vectors.log", "benchmark-receipts.json",
+                    "redemption-profile.json", "verifier-profile.json", "deployment-receipts.json"}
         require("required public artifacts survived cleanup", required <= files.keys())
         for name, expected_hash in files.items():
             require("sha256 verified: " + name, hashlib.sha256((evidence / name).read_bytes()).hexdigest() == expected_hash)
@@ -95,6 +96,46 @@ def verify_private_admission(evidence):
                 and north["sessionDigest"] != south["sessionDigest"] and north["session"]["entranceId"] != south["session"]["entranceId"])
         require("one mined success for the shared nullifier", north["publicSignals"][5] == south["publicSignals"][5]
                 and sorted([north["status"], south["status"]]) == [0, 1])
+        winner = north if north["status"] == 1 else south
+        profile = json.loads((evidence / "redemption-profile.json").read_text())
+        require("winning receipt reconciles to traced execution, calldata and storage",
+                profile["tx"] == winner["tx"]
+                and profile["receiptGasUsed"] == int(winner["rawReceipt"]["gasUsed"], 16)
+                and sum(profile["topLevel"].values()) == profile["receiptGasUsed"]
+                and profile["calldataBytes"] == len(bytes.fromhex(winner["calldata"][2:]))
+                and profile["verifierPrecompiles"]["PAIRING"]["calls"] == 1)
+
+        setup = json.loads((evidence / "deployment-receipts.json").read_text())["rows"]
+        setup_labels = {item["label"] for item in setup}
+        require("gate, verifier, credential, state and holder deployment receipts survive cleanup",
+                {"deploy/admission", "deploy/verifier", "deploy/sbt", "deploy/state", "deploy/holders"} <= setup_labels)
+        require("policy setup and verifier preparation are accounted separately",
+                {"sbt/registerPrivateNamespace", "registry/activate", "verifier/prepare-context",
+                 "sbt/disable-uses", "sbt/enable-uses"} <= setup_labels)
+        for item in setup:
+            raw = item["receipt"]
+            require("mined setup receipt for " + item["label"],
+                    int(raw["status"], 16) == 1 and item["gasUsed"] == int(raw["gasUsed"], 16)
+                    and item["blockHash"] == raw["blockHash"] and item["tx"] == raw["transactionHash"])
+            if item["label"].startswith("deploy/"):
+                role = item["label"].split("/")[1]
+                require(role + " address and creation receipt match the actual deployment", raw["to"] is None
+                        and raw["contractAddress"].lower() == report["contracts"][role].lower())
+
+        verifier = json.loads((evidence / "verifier-profile.json").read_text())
+        successful_labels = {r["label"] for r in report["receipts"] if r["status"] == 1}
+        require("off-chain and on-chain verifier measurements use real accepted proofs",
+                verifier["passed"] and verifier["publicSignals"] == len(winner["publicSignals"])
+                and set(verifier["caseLabels"]) == successful_labels
+                and int(verifier["preparationGas"]) > 0
+                and verifier["negativeChecksPerVerifier"] == 2 * len(winner["publicSignals"]))
+        for name in ["snarkjs", "canonicalCall", "preparedCall"] + (["nativeGnark"] if native_verifier else []):
+            values = sorted(v["ms"] for v in verifier["samples"] if v["method"] == name)
+            stats = verifier["stats"][name]
+            require(name + " median and tail recomputed from isolated verification samples",
+                    len(values) == stats["n"] and len(values) >= 3 and min(values) > 0
+                    and stats["median"] == (values[(len(values) - 1) // 2] + values[len(values) // 2]) / 2
+                    and stats["p95"] == values[(len(values) * 95 + 99) // 100 - 1])
         first, alternate = submission("first-record-pair"), submission("alternate-record-pair")
         require("alternate qualifying pair cannot spend a second time",
                 first["status"] == 1 and alternate["status"] == 0 and first["to"] == alternate["to"]
@@ -122,13 +163,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--feature", choices=["lifecycle", "private-admission", "admission-studio", *MATCHES], default="lifecycle")
     parser.add_argument("--evidence", type=Path, help="New directory outside disposable scratch")
+    parser.add_argument("--native-verifier", type=Path, help="Include an independently built gnark verifier in F08")
     args = parser.parse_args()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     evidence = (args.evidence or ROOT.parent / "verification-evidence" / (stamp + "-" + args.feature)).resolve()
     if args.feature == "admission-studio":
         return subprocess.call([sys.executable, str(Path(__file__).parent / "browser/verify.py"), str(evidence)])
     if args.feature == "private-admission":
-        return verify_private_admission(evidence)
+        return verify_private_admission(evidence, args.native_verifier)
     evidence.mkdir(parents=True, exist_ok=False)
     scratch = Path(tempfile.mkdtemp(prefix="evolving-sbt-verify-"))
     env = dict(os.environ)
