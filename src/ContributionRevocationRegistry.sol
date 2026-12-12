@@ -118,8 +118,11 @@ contract ContributionRevocationRegistry is IContributionRevocationReads, IERC165
         if (block.number == 0) entry.atGenesis = true;
         else entry.atBlock = block.number;
         _revokedIdFilter[tokenId] |= _filterBit(kind, id);
+        _afterRevocation(tokenId, recordIndex, kind);
         emit Revoked(tokenId, kind, id, msg.sender);
     }
+
+    function _afterRevocation(uint256, uint256, Target) internal virtual { }
 
     /// @notice An absent entry does not establish that the specified contribution was ever accepted.
     function revocationOf(uint256 tokenId, Target kind, bytes32 id)

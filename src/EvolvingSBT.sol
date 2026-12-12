@@ -86,7 +86,7 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
     uint256 private _nextTokenId = 1;
     mapping(bytes32 => NamespacePolicy) private _policies;
     mapping(uint256 => mapping(bytes32 => StateHead)) private _heads;
-    mapping(uint256 => mapping(bytes32 => Growth)) private _growth;
+    mapping(uint256 => mapping(bytes32 => Growth)) internal _growth;
 
     error Soulbound();
     error NotHolder();
@@ -141,6 +141,7 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
     function burn(uint256 tokenId) external nonReentrant {
         if (ownerOf(tokenId) != msg.sender) revert NotHolder();
         _burn(tokenId);
+        _afterBurn(tokenId);
     }
 
     function locked(uint256 tokenId) external view returns (bool) {
@@ -164,7 +165,7 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
         address issuer,
         address controller,
         string calldata specificationURI
-    ) external onlyOwner returns (bytes32 policyId) {
+    ) public onlyOwner returns (bytes32 policyId) {
         if (namespace == bytes32(0)) revert InvalidNamespace();
         if (_policies[namespace].policyId != bytes32(0)) revert NamespaceAlreadyRegistered();
         if (issuer == address(0) || controller == address(0) || issuer == controller) {
@@ -286,6 +287,7 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
             newRevision, expected.stateRoot, expected.policyId, expected.status, expected.validUntil
         );
         _heads[change.tokenId][change.namespace] = next;
+        _afterTransition(change.tokenId, change.namespace, operation, next);
         emit StateTransitioned(
             change.tokenId,
             change.namespace,
@@ -296,6 +298,11 @@ contract EvolvingSBT is ERC721, Ownable, EIP712, ReentrancyGuard, IEvolvingSBT, 
             digest
         );
     }
+
+    /// @dev Optional extensions observe only committed, authorized transitions. A failed observer rolls back the transition.
+    function _afterTransition(uint256, bytes32, Evidence memory, StateHead memory) internal virtual { }
+
+    function _afterBurn(uint256) internal virtual { }
 
     function _checkTransition(Transition calldata change, bytes calldata evidence)
         internal

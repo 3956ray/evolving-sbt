@@ -2,11 +2,15 @@
 
 [中文说明](README.zh-CN.md)
 
+For the three-tree profile with one-time redemption, run `python3 script/demo-private-admission.py`. [Dual-gate acceptance guide](private-admission.md)
+
+The following guide covers the earlier bounded qualification and browser demonstration.
+
 A reviewer asks an SBT holder to prove two distinct contributions are currently valid. The holder generates a Groth16 proof. The reviewer submits it to a contract on local Anvil and can inspect the public inputs and the matching receipt. The same contract and circuit serve the command-line and browser demos.
 
 ## Run from the repository root
 
-Use Python 3, Node.js 22+ with npm, and Foundry with Forge and Anvil on PATH. Initialize the pinned Git submodules once. The first run runs `npm install` with the direct dependency versions in `package.json` and saves a local `package-lock.json`. Transitive versions can vary across fresh installs. It then compiles the circuit and generates local development parameters. Subsequent runs reuse the parameters. Both launchers start a disposable chain.
+Use Python 3, Node.js 22+ with npm, and Foundry with Forge and Anvil on PATH. Initialize the pinned Git submodules once. The core demo dependency versions are recorded in the checked-in `package-lock.json`. It then compiles the circuit and generates local development parameters. Subsequent runs reuse the parameters. Both launchers start a disposable chain.
 
 ```sh
 git submodule update --init --recursive

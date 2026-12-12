@@ -8,6 +8,8 @@ This repository accompanies the [ERC-8498 proposal](https://github.com/ethereum/
 
 v0.1 用签名验证经历的追加和纠错。v0.2 让机构逐条撤回认可，活动方用同一份历史重算资格，并在入场时核销一次权益。公开演示覆盖 A、B 两项贡献、容量耗尽后的撤销，以及两个入口共用同一本核销账。[中文方案与复现步骤](docs/v0.2-revocation-and-admission.zh-CN.md)
 
+The v0.3 private admission profile uses three trees and a shared entitlement ledger. Run `python3 script/demo-private-admission.py` to generate real proofs, race two relayers on Anvil and check revocation at redemption. [Private admission and verification](demo/v03/private-admission.md)
+
 The v0.3 local demo lets an SBT holder prove two current contributions. Start with the automated revocation scenario or open the browser demo by request link or QR code. [Reviewer guide](demo/v03/README.md) · [中文运行说明](demo/v03/README.zh-CN.md)
 
 ## What this repository tests

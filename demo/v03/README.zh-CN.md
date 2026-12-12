@@ -2,6 +2,10 @@
 
 [English](README.md)
 
+**三树与双门核销**使用 `python3 script/demo-private-admission.py`。[三树验收指南](private-admission.md)
+
+以下为较早的双持有人资格出示与浏览器演示。
+
 ## A · 自动化验收
 
 从仓库根目录运行：
@@ -10,7 +14,7 @@
 python3 script/demo-v03.py
 ```
 
-需要 Python 3、Node.js 22+ 与 npm、Foundry（forge、anvil），以及仓库锁定的 Git 子模块。首次运行根据 `package.json` 中的直接依赖版本执行 `npm install`，在本机生成 `package-lock.json`。不同机器首次解析的传递依赖版本可能不同。脚本随后编译 Circom 电路，执行本机开发用 Groth16 setup。参数缓存于本目录的 `.local/`，后续运行复用。该 setup 仅用于本地验收。脚本自行启动回环地址上的临时 Cancun Anvil，创建测试账户和合约，结束时关闭节点。成功退出码为 0，断言或子进程失败会以非零状态退出。
+需要 Python 3、Node.js 22+ 与 npm、Foundry（forge、anvil），以及仓库锁定的 Git 子模块。核心演示的依赖版本记录在随项目提供的 `package-lock.json` 中。脚本随后编译 Circom 电路，执行本机开发用 Groth16 setup。参数缓存于本目录的 `.local/`，后续运行复用。该 setup 仅用于本地验收。脚本自行启动回环地址上的临时 Cancun Anvil，创建测试账户和合约，结束时关闭节点。成功退出码为 0，断言或子进程失败会以非零状态退出。
 
 ## 评审场景
 
