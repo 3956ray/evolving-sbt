@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ERC-8498 optional Private Admission deployment, M0 candidate 2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profileVersion",
+    "mode",
+    "chain",
+    "source",
+    "encoding",
+    "circuits",
+    "admission"
+  ],
+  "properties": {
+    "profileVersion": {
+      "const": "v0.3-M0-candidate.2"
+    },
+    "mode": {
+      "enum": [
+        "fixture",
+        "deployment"
+      ]
+    },
+    "chain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chainId",
+        "startBlock",
+        "startBlockHash"
+      ],
+      "properties": {
+        "chainId": {
+          "$ref": "#/$defs/decimal"
+        },
+        "startBlock": {
+          "$ref": "#/$defs/decimal"
+        },
+        "startBlockHash": {
+          "$ref": "#/$defs/word"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "credential",
+        "namespace",
+        "policyId",
+        "issuer",
+        "controller",
+        "holderRegistry",
+        "revocationRegistry",
+        "namespaceState"
+      ],
+      "properties": {
+        "credential": {
+          "$ref": "#/$defs/address"
+        },
+        "namespace": {
+          "$ref": "#/$defs/word"
+        },
+        "policyId": {
+          "$ref": "#/$defs/word"
+        },
+        "issuer": {
+          "$ref": "#/$defs/address"
+        },
+        "controller": {
+          "$ref": "#/$defs/address"
+        },
+        "holderRegistry": {
+          "$ref": "#/$defs/address"
+        },
+        "revocationRegistry": {
+          "$ref": "#/$defs/address"
+        },
+        "namespaceState": {
+          "$ref": "#/$defs/address"
+        }
+      }
+    },
+    "encoding": {
+      "const": {
+        "treeFormatVersion": "poseidon-bn254-1",
+        "derivationVersion": "hkdf-sha256-1",
+        "frameVersion": "full-1",
+        "holderDepth": 16,
+        "archiveDepth": 21,
+        "validityDepth": 16,
+        "rootWindow": 64,
+        "maxNamespaces": 4,
+        "maxRecords": 32
+      }
+    },
+    "circuits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "HolderBind",
+        "PrivateAdmission"
+      ],
+      "properties": {
+        "HolderBind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "circuitId",
+            "verifier",
+            "publicSignals",
+            "artifacts"
+          ],
+          "properties": {
+            "circuitId": {
+              "const": "HolderBind-1"
+            },
+            "verifier": {
+              "$ref": "#/$defs/address"
+            },
+            "publicSignals": {
+              "const": [
+                "C",
+                "bindingContext"
+              ]
+            },
+            "artifacts": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/artifacts"
+                }
+              ]
+            }
+          }
+        },
+        "PrivateAdmission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "circuitId",
+            "verifier",
+            "publicSignals",
+            "artifacts"
+          ],
+          "properties": {
+            "circuitId": {
+              "const": "PrivateAdmission-1"
+            },
+            "verifier": {
+              "$ref": "#/$defs/address"
+            },
+            "publicSignals": {
+              "const": [
+                "nullifier",
+                "holderRoot",
+                "archiveRoot",
+                "validityRoot",
+                "policyTag",
+                "scope",
+                "threshold",
+                "deadline",
+                "sessionDigestField"
+              ]
+            },
+            "artifacts": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/artifacts"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domainName",
+        "domainVersion",
+        "admissionContract",
+        "eventId",
+        "benefitId",
+        "threshold",
+        "gateSigner",
+        "maxSessionSeconds",
+        "entrances",
+        "confirmation"
+      ],
+      "properties": {
+        "domainName": {
+          "const": "PrivateContributionAdmission"
+        },
+        "domainVersion": {
+          "const": "1"
+        },
+        "admissionContract": {
+          "$ref": "#/$defs/address"
+        },
+        "eventId": {
+          "$ref": "#/$defs/word"
+        },
+        "benefitId": {
+          "$ref": "#/$defs/word"
+        },
+        "threshold": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "gateSigner": {
+          "$ref": "#/$defs/address"
+        },
+        "maxSessionSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "entrances": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entranceId",
+              "relayer"
+            ],
+            "properties": {
+              "entranceId": {
+                "$ref": "#/$defs/word"
+              },
+              "relayer": {
+                "$ref": "#/$defs/address"
+              }
+            }
+          }
+        },
+        "confirmation": {
+          "enum": [
+            "latest",
+            "safe",
+            "finalized"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "address": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{40}$",
+      "minLength": 42,
+      "maxLength": 42,
+      "not": {
+        "const": "0x0000000000000000000000000000000000000000"
+      }
+    },
+    "word": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{64}$",
+      "minLength": 66,
+      "maxLength": 66,
+      "not": {
+        "const": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$",
+      "maxLength": 78
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "r1cs",
+        "wasm",
+        "zkey",
+        "verificationKey",
+        "verifierSource",
+        "verifierRuntime"
+      ],
+      "properties": {
+        "r1cs": {
+          "$ref": "#/$defs/word"
+        },
+        "wasm": {
+          "$ref": "#/$defs/word"
+        },
+        "zkey": {
+          "$ref": "#/$defs/word"
+        },
+        "verificationKey": {
+          "$ref": "#/$defs/word"
+        },
+        "verifierSource": {
+          "$ref": "#/$defs/word"
+        },
+        "verifierRuntime": {
+          "$ref": "#/$defs/word"
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "mode": {
+        "const": "deployment"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "circuits": {
+        "type": "object",
+        "properties": {
+          "HolderBind": {
+            "type": "object",
+            "properties": {
+              "artifacts": {
+                "$ref": "#/$defs/artifacts"
+              }
+            }
+          },
+          "PrivateAdmission": {
+            "type": "object",
+            "properties": {
+              "artifacts": {
+                "$ref": "#/$defs/artifacts"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "circuits": {
+        "type": "object",
+        "properties": {
+          "HolderBind": {
+            "type": "object",
+            "properties": {
+              "artifacts": {
+                "type": "null"
+              }
+            }
+          },
+          "PrivateAdmission": {
+            "type": "object",
+            "properties": {
+              "artifacts": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

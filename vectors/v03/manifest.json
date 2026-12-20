@@ -1,0 +1,106 @@
+{
+  "profileVersion": "v0.3-M0-candidate.2",
+  "baseline": "v0.3-M0-candidate.1",
+  "mode": "fixture",
+  "format": "UTF-8 JSON with LF. Unsigned large integers use decimal strings. Digests below use SHA-256.",
+  "scope": "Encoding and WASM witness layout checks only. No Groth16 proof, live key or deployed verifier.",
+  "compiler": {
+    "circom": "2.2.3",
+    "options": [
+      "--wasm",
+      "--sym",
+      "--r1cs",
+      "--O1"
+    ],
+    "solc": "0.8.30"
+  },
+  "encoding": {
+    "treeFormatVersion": "poseidon-bn254-1",
+    "derivationVersion": "hkdf-sha256-1",
+    "frameVersion": "full-1",
+    "holderDepth": 16,
+    "archiveDepth": 21,
+    "validityDepth": 16,
+    "rootWindow": 64,
+    "maxNamespaces": 4,
+    "maxRecords": 32
+  },
+  "fields": {
+    "Fr": "21888242871839275222246405745257275088548364400416034343698204186575808495617",
+    "Fp": "21888242871839275222246405745257275088696311157297823662689037894645226208583"
+  },
+  "poseidon": {
+    "initialState": 0,
+    "outputs": 1,
+    "full": 8,
+    "partialByArity": {
+      "3": 56,
+      "9": 60
+    }
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "ajv": "8.20.0",
+    "circom2": "0.2.23",
+    "circomlib": "2.0.5",
+    "ethers": "6.18.0",
+    "poseidon-lite": "0.3.0"
+  },
+  "parameterSha256": {
+    "circom2/circom.wasm": "96fc92a93768f38979db6c2bac4b1aa9fc7d66742121a63d4c4792d5b4037162",
+    "circomlib/circuits/poseidon.circom": "2582464669b69827164bd08ee0337997e1957f2ab4f00cdd86d533ca5e9d9234",
+    "circomlib/circuits/poseidon_constants.circom": "94c9e4b5ea891ab4d1ba626f1d719f8c661014d9b628f6096c803f75f39e3eee",
+    "circomlib/circuits/bitify.circom": "688f121303a2dd0154ceeda8d2f53a9d2d26789d10a69a46acd534642725683e",
+    "circomlib/circuits/comparators.circom": "fd0c7723ee56e1467df1861131157cbb108e156fe2d9ec64895c8e68de14db20",
+    "circomlib/circuits/aliascheck.circom": "7df7542461a68c1564a55be8f01d75571c0e2555a08a078abeba43e1ea032eb4",
+    "circomlib/circuits/binsum.circom": "8aa153baf5791d96d06dce837c1e19b9ecc3a7dc65054132d5dd189b60bfcfc2",
+    "circomlib/circuits/compconstant.circom": "94c5cc93b589a940acbfecdb98babc2efc253ad4298814399fb41109faa3b50d",
+    "poseidon-lite/constants/3.js": "d529e752a2729edcc976b2a5424d8319ef42ca3737469a32115cf1b0724192c0",
+    "poseidon-lite/constants/9.js": "b05d4d24237d3f5c3e2d0509029a421ee72e62230a146a9481df8b9e97a6fd92"
+  },
+  "sourceSha256": {
+    "spec/v03/profile.md": "a391ffa58fa855f866745c51d30d2e5bc4ace7488f2e2a98bc55f35598cbd6cc",
+    "spec/v03/state.md": "b0a65f869b12094bd13292328287c84b63afa2154127e72f85a6af5bd1d9b620",
+    "spec/v03/session.md": "a4a98c3993aad8f55d2ea8e96cdc96f9f57081ee0ab2f8912681f723e0534fca",
+    "spec/v03/proofs.md": "42812541dc362f4e886c56ec60105c3003410bee5e897b7d1343f684cae9f148",
+    "spec/v03/privacy.md": "40026c647f166587bfbcead08f338080057378cea07f55ecec7074633f863765",
+    "spec/v03/wallet.md": "d9276899f73a98405fec8730b28f1b2a4634131fdbd38f11c579fea62b7acd17",
+    "spec/v03/acceptance.md": "782bc634fe4f77d459c5c40943fc4376cf44d750404f86d727ad3f1a503def82",
+    "spec/v03/deployment.schema.json": "32ecbfcba8f2921f1a65f0ebd4534a72f7f8e492e83394330e0a0b17eeaf5ae1",
+    "spec/v03/IPrivateAdmission.sol": "1f00de04d2d76467fd738e1d605b24ca65bb8eecac4b75e3c9b49da1a146a9ad",
+    "spec/v03/acceptance.json": "8b19dbd4ea233ee82ee38a66a222e721d004b056320072ebfb071f2e45e4d35a",
+    "tools/v03/package.json": "43a36e319fbed85683c20e91fd672741e537efe9d65ae8fa791922affb03d82f",
+    "tools/v03/package-lock.json": "8d0761ede5d1b4bd6caa9439098e223af90f9601a8192e747af1ce73fcd7f82a",
+    "tools/v03/codec.mjs": "f8fd2c1a6250d35cbc3bbfda2b07ce8fc3abb56fe587330bddb84f9511cc2b2b",
+    "tools/v03/tree.mjs": "abefd59bb67c2e94e9df9c7eae613398615980f554469b1db8095ff357276ddb",
+    "tools/v03/fixtures.mjs": "acf6718dc8e219bddf097ba372174b709d631c764d7c3ddf951ba869f290e49b",
+    "tools/v03/abi.mjs": "f27b7ca814b9f37718c9160992db6334fffeefef62928c6ab5f09ff5b974632a",
+    "tools/v03/deployment.mjs": "84c80c4229f1ff7f12799acebfcaa60777bdbd813fabe70fee7ff3faf87432c1",
+    "tools/v03/cross-check.mjs": "15674de4240ffb9d85f1b037f7ece1c594de44304aa1e9dbd8b0a5d208fc6661",
+    "tools/v03/circom.mjs": "3450e5c0a7a53bb7772e5cb9773b352621b5ee4a0d6fef44728ec4cc32432793",
+    "tools/v03/circom/BindOrder.circom": "861a67b10e43423ce69fa375c4feee377e86d58493be022df66d1a45c566e94b",
+    "tools/v03/circom/AdmissionOrder.circom": "be8eeebcf8508b34c491a66de7da0ce2e2bffa3997dac37b91fe56dcca7ebc71",
+    "tools/v03/circom/HashSamples.circom": "c3fdfb5d825873a85918bff0858b4f1ca5ac74b5b3669b09528c8b7d458105c3",
+    "tools/v03/vectors.mjs": "83861b5e5a0b388ac56dcfa5bfedf9528d2e73634cb2f83f1f498da9bd78dfa5",
+    "tools/v03/codec.test.mjs": "ee7bee784dad501a9e2c85735b83416fcc23030397ff8d860c63a5058e1516d8",
+    "tools/v03/check-config.mjs": "d9655b314f5345e072fd8b2b0dc5132a2d04b8cbaab8599365fafde636cad307",
+    "tools/v03/deployment.test.mjs": "f07ce4e70d38c655764b5ef37e1d15897a37e6bea8ebaabe78c43141381bd203",
+    "tools/v03/scenarios.test.mjs": "b9b69693ae731add13edc82f46a2fe15678f04c66a2b8efb5cf0a0e61faeee43",
+    "tools/v03/review.test.mjs": "14f1e42144b25c42094fe552736a0d97659fbcb2e1b2a9370d59513d96ff96b3",
+    "test/v03/M0Vectors.t.sol": "5e892f9296b99a6b3f07e8a49469eea08a6a3a44dff74b94524bf45eaf41ca54"
+  },
+  "vectorSha256": {
+    "baseline.json": "921cab089638e1e120c9d79fed0e1eb96208e708008954d8c180392f837fe637",
+    "deployment.example.json": "0824670224a12afca251470d09bbbd2830ccc8543b9c7ac8a6704261a7fa498f",
+    "keys.json": "8f7913f6b5a2a8e2120c167f6208eb5b7a942551ec9c43a184cc9686ebf19702",
+    "trees.json": "306cd2c899458d6124e4926a4c28518021fa05feb02e42768fc430545f4fcc54",
+    "admission.json": "67cc4589367c4db129b4bb659d1c185a5c78c62baf8b2c5f4cf66cc8a65f6530",
+    "abi.json": "861bb33ae8b24aa6f5ac0cc7142b8098279e7bb2238fd61282b3589e02961bbf"
+  },
+  "checks": {
+    "hashes": 1183,
+    "paths": 18,
+    "bindings": 5,
+    "presentations": 8
+  }
+}

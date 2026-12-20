@@ -24,7 +24,7 @@ Historical admission permits expired records and an expired namespace that still
 
 The 32-record limit includes corrections. Exhausting it prevents further append and correction operations. Suspension, namespace revocation, and other lifecycle operations remain available; deployments needing future correction must preserve capacity. There is no pruning or policy migration escape hatch in v0.1.
 
-**Trust in the registry.** The organizer pins the chain, ledger, SBT, namespace, policy and issuer-activated registry for the event. An issuer can activate more than one registry. Switching registries or deploying separate admission ledgers for two entrances can split revocation or consumption history. A claim delegate can irrevocably withdraw an accepted version until removed. Removing the delegate affects future calls. Only the issuer can withdraw an entire experience.
+**Trust in the registry.** The organizer pins the chain, ledger, SBT, namespace, policy and issuer-activated registry for the event. In v0.2 an issuer can activate more than one registry. Switching registries or deploying separate admission ledgers for two entrances can split revocation or consumption history. A claim delegate can irrevocably withdraw an accepted version until removed. Removing the delegate affects future calls. Only the issuer can withdraw an entire experience.
 
 **Admission and the physical entrance.** Every entrance for one event benefit shares a single ledger. The signer issues unique nonces with short deadlines. The holder submits the session using the same account that owns the credential. A confirmed redemption remains spent after a new session or a replacement credential. This binds one benefit to one account. Terminals trust their RPC endpoint, match the canonical finalized event to their own outstanding session and durably close it before triggering admission. A read-only receipt lookup can return the same success on multiple queries.
 
@@ -40,6 +40,22 @@ The 32-record limit includes corrections. Exhausting it prevents further append 
 - Revisions, epochs, and credential identities cannot reset and reactivate earlier authorizations.
 - The concrete profile must validate the state it commits; an authorized arbitrary-root setter is not an equivalent implementation.
 - Redemption rechecks eligibility and consumes a stable account entitlement and a session nonce in the same transaction.
+
+## Private admission M0 fixtures
+
+All [v0.3 fixtures](vectors/v03) are public and deterministic, including the synthetic seeds, session signing key and backup payloads. Never fund the sample accounts or use the fixture material in a wallet or deployment. The [Circom programs](tools/v03/circom) check only arithmetic and public signal layout. They omit admission constraints and must never be used to create admission verifiers. A passing vector check grants no authority to bind, admit or open a gate.
+
+The [privacy and failure model](spec/v03/privacy.md) identifies public data, logging limits and the remaining exposure during refresh. End-to-end proof, deployment and terminal tests remain separate milestones.
+
+## M1 deployment and replay
+
+The [M1 implementation](docs/v0.3-m1-state.zh-CN.md) publishes account bindings, token IDs, record metadata and current validity. All inputs used by the local examples are synthetic. Public replay provides no privacy for source events. Local paths may expose a holder's choices. Keep them out of logs and remote queries.
+
+Use only an independently authenticated deployment, start block, verifier runtime digest and trusted chain endpoint. A matching runtime hash alone cannot establish verifier correctness or pin the behavior of a proxy. Do not rely on a proxy, mutable verifier or test fixture. An unconfigured holder registry permanently refuses registration. M1 includes no production verifier, admission proof or private gate.
+
+The replay journal is in memory and grows with the selected range and number of leaves. Rebuild it after restart. A successful sync checks one canonical block as observed by that node. It does not establish finality. Discard cached materials on a failed check, reorganization or new relevant state. Recheck policy, expiry and revocation at use time. Different users can change the same live root.
+
+The measured gas figures refer to local Cancun transactions. Confirm target chain limits and costs separately. Additional records and corrections stop at capacity. Existing invalidation paths remain governed by their original permissions and switches.
 
 ## Reporting
 

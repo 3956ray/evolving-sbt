@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — v0.3 M1 public state
+
+- Preserve the signed-growth and revocation interfaces on a separate deployment. Update holder, archive and live trees with the source actions.
+- Add account binding through a pinned verifier interface. The verifier fixture lives under tests only.
+- Replay canonical public event ranges, check the deployment and policy at a single block, and roll back to the common ancestor on a fork.
+- Exercise the [M1 boundaries](docs/v0.3-m1-state.zh-CN.md) and compare [local transaction receipts](reports/v03/m1.json) with v0.2 using `make v03-state`. Run `make v03-all` for all stages through M1.
+
+## Unreleased — v0.3 M0 private admission candidate
+
+- Define the [optional profile and compatibility rules](spec/v03/README.md) while retaining the existing core and v0.2 contracts.
+- Add the deployment schema, Solidity interface declarations, six scenario specifications and thirteen boundary groups.
+- Cross-check public fixtures for session signatures, state words, Merkle paths, key derivation, public signal layout and ABI encoding with `make v03-vectors`.
+- Specify the acceptance boundaries for M1 through M4.
+
 ## Unreleased — v0.2 public contribution admission
 
 - Add an issuer-activated registry for permanent claim and experience revocation, with grant and removal of claim-only delegates.

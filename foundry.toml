@@ -6,9 +6,19 @@ solc = "0.8.30"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
+fs_permissions = [
+  { access = "read", path = "out" },
+  { access = "read", path = "./vectors/v03" }
+]
+# Pin the mappings emitted by the full recursive v0.2 checkout. Automatic discovery
+# otherwise changes Solidity metadata and deployment gas in source-only archives.
+auto_detect_remappings = false
 remappings = [
   "forge-std/=lib/forge-std/src/",
-  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "openzeppelin-contracts/=lib/openzeppelin-contracts/",
+  "erc4626-tests/=lib/openzeppelin-contracts/lib/erc4626-tests/",
+  "halmos-cheatcodes/=lib/openzeppelin-contracts/lib/halmos-cheatcodes/src/"
 ]
 
 [profile.default.fuzz]

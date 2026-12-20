@@ -1,0 +1,18 @@
+{
+  "name": "erc8498-state-replay",
+  "version": "0.3.0-m1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test --test-reporter=spec *.test.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.9.3"
+  }
+}

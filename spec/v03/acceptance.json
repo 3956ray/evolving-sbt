@@ -1,0 +1,1117 @@
+[
+  {
+    "id": "D1",
+    "title": "主体与同证",
+    "task": "M2-06",
+    "snapshot": "Bob 已登记，同证、同策略的两项有效经历。保持公开输入及其他见证正确。",
+    "evidence": "真实证明、约束与验真结果",
+    "cases": [
+      {
+        "id": "D1.01",
+        "label": "独立正例",
+        "change": "Bob 自己开口",
+        "layer": "verifier",
+        "expect": "Verified",
+        "delta": "0000"
+      },
+      {
+        "id": "D1.02",
+        "label": "主体",
+        "change": "换成 Alice 的完整合法登记与开口，仍用 Bob 的两项",
+        "layer": "circuit",
+        "expect": "HolderMismatch",
+        "delta": "0000"
+      },
+      {
+        "id": "D1.03",
+        "label": "证号",
+        "change": "第二条来自同一持有人的另一张证",
+        "layer": "circuit",
+        "expect": "TokenMismatch",
+        "delta": "0000"
+      },
+      {
+        "id": "D1.04",
+        "label": "策略",
+        "change": "第二条来自另一策略树",
+        "layer": "circuit",
+        "expect": "PolicyMismatch",
+        "delta": "0000"
+      },
+      {
+        "id": "D1.05",
+        "label": "去重",
+        "change": "第二槽复制第一槽，门槛仍为 2",
+        "layer": "circuit",
+        "expect": "DuplicateExperience",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "D2",
+    "title": "双门同块核销",
+    "task": "M3-05",
+    "snapshot": "Bob 同一权益，两个入口各自有签名、nonce 和证明，均预检成功。每轮独立还原。",
+    "evidence": "同块交易与两台终端计数",
+    "cases": [
+      {
+        "id": "D2.01",
+        "label": "北先",
+        "change": "北、南同块顺序提交，跳过待处理锁",
+        "layer": "terminal",
+        "expect": "NorthOnly / AlreadyConsumed",
+        "delta": "1111"
+      },
+      {
+        "id": "D2.02",
+        "label": "南先",
+        "change": "仅反转同块顺序",
+        "layer": "terminal",
+        "expect": "SouthOnly / AlreadyConsumed",
+        "delta": "1111"
+      },
+      {
+        "id": "D2.03",
+        "label": "换证",
+        "change": "同账户已消费后换新 SBT，换有效会话",
+        "layer": "gate",
+        "expect": "AlreadyConsumed",
+        "delta": "0000"
+      },
+      {
+        "id": "D2.04",
+        "label": "换会话",
+        "change": "保持证，仅使用另一未用会话及匹配证明",
+        "layer": "gate",
+        "expect": "AlreadyConsumed",
+        "delta": "0000"
+      },
+      {
+        "id": "D2.05",
+        "label": "同包",
+        "change": "已成功后重投同包",
+        "layer": "gate",
+        "expect": "SessionAlreadyUsed",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "D3",
+    "title": "满槽后撤 B",
+    "task": "M3-07",
+    "snapshot": "Alice 已有 A(0)、B1 至 B31(1…31)，e(B)=1。已初始化且 Active、修订 33，updatesEnabled=false、usesEnabled=true。",
+    "evidence": "同一调用摘要、位图和回执",
+    "cases": [
+      {
+        "id": "D3.01",
+        "label": "基线",
+        "change": "未过期会话内 A+B31 预检",
+        "layer": "preflight",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.02",
+        "label": "代理",
+        "change": "单版代理经 B1 撤整项",
+        "layer": "source",
+        "expect": "Unauthorized",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.03",
+        "label": "整项",
+        "change": "签发方经 B1 撤整项",
+        "layer": "source",
+        "expect": "OnlyVChanged / expMask=2",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.04",
+        "label": "重投",
+        "change": "只改变撤回状态，同会话同包重投",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.05",
+        "label": "重算",
+        "change": "新根上选择 A+B31",
+        "layer": "wallet",
+        "expect": "InsufficientRecords",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.06",
+        "label": "旧版",
+        "change": "改选 A+B1",
+        "layer": "wallet",
+        "expect": "InsufficientRecords",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.07",
+        "label": "重复",
+        "change": "改选 A+A",
+        "layer": "wallet",
+        "expect": "InsufficientRecords",
+        "delta": "0000"
+      },
+      {
+        "id": "D3.08",
+        "label": "工作坊",
+        "change": "仅 A，独立权益和门禁，门槛 1",
+        "layer": "terminal",
+        "expect": "Admitted",
+        "delta": "1111"
+      }
+    ]
+  },
+  {
+    "id": "D4",
+    "title": "跨活动出示",
+    "task": "M3-07",
+    "snapshot": "同一绑定和有效材料。在彼此隔离的本地快照中只改一个范围参数，再签发、证明和独立核销。",
+    "evidence": "公开字段清单与范围对照",
+    "cases": [
+      {
+        "id": "D4.01",
+        "label": "活动",
+        "change": "改变 eventId",
+        "layer": "terminal",
+        "expect": "DifferentN / PublicAllowlist",
+        "delta": "1111"
+      },
+      {
+        "id": "D4.02",
+        "label": "权益",
+        "change": "改变 benefitId",
+        "layer": "terminal",
+        "expect": "DifferentN / PublicAllowlist",
+        "delta": "1111"
+      },
+      {
+        "id": "D4.03",
+        "label": "入口",
+        "change": "仅更换获准入口会话，比较未核销包",
+        "layer": "preflight",
+        "expect": "SameN / DifferentDigest",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "D5",
+    "title": "独立边界与失败恢复",
+    "task": "M3-07",
+    "snapshot": "还原未用的有效双门基线，一次改一个输入或状态。",
+    "evidence": "逐项断言与失败阶段",
+    "cases": [
+      {
+        "id": "D5.01",
+        "label": "会话",
+        "change": "原证明搭配只变 nonce 的合法签名",
+        "layer": "gate",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.02",
+        "label": "N",
+        "change": "换另一域内未花费 N",
+        "layer": "gate",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.03",
+        "label": "调用方",
+        "change": "仅换 sender",
+        "layer": "gate",
+        "expect": "WrongRelayer",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.04",
+        "label": "域",
+        "change": "预先配置的另一门禁收到原签名",
+        "layer": "gate",
+        "expect": "InvalidGateSignature",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.05",
+        "label": "签名",
+        "change": "合法字段下签名不匹配",
+        "layer": "gate",
+        "expect": "InvalidGateSignature",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.06",
+        "label": "入口",
+        "change": "使用未注册入口",
+        "layer": "gate",
+        "expect": "InvalidSession",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.07",
+        "label": "编码",
+        "change": "以标量域上界替换根",
+        "layer": "gate",
+        "expect": "InvalidField",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.08",
+        "label": "配置",
+        "change": "模拟配置依赖不可用",
+        "layer": "gate",
+        "expect": "InvalidConfiguration",
+        "delta": "0000"
+      },
+      {
+        "id": "D5.09",
+        "label": "重放",
+        "change": "已开闸后再次投递同一回执",
+        "layer": "terminal",
+        "expect": "NoSecondOpen",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "D6",
+    "title": "撤 B 后私密重选",
+    "task": "M3-04",
+    "snapshot": "同一未消费快照中有 A、B、C，任意两条。各分支恢复相同快照、时间、会话、入口和代付人。",
+    "evidence": "请求、错误、事件、日志差异",
+    "cases": [
+      {
+        "id": "D6.01",
+        "label": "甲旧",
+        "change": "A+B 预检，撤 B 后复用旧包",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "D6.02",
+        "label": "甲新",
+        "change": "承接甲旧，重选 A+C",
+        "layer": "terminal",
+        "expect": "Admitted / SamePublicFields",
+        "delta": "1111"
+      },
+      {
+        "id": "D6.03",
+        "label": "乙旧",
+        "change": "A+C 预检，撤 B 后复用旧包",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "D6.04",
+        "label": "乙新",
+        "change": "承接乙旧，仍选 A+C",
+        "layer": "terminal",
+        "expect": "Admitted / SamePublicFields",
+        "delta": "1111"
+      },
+      {
+        "id": "D6.05",
+        "label": "丙新",
+        "change": "直接撤 B 后首次选 A+C",
+        "layer": "terminal",
+        "expect": "Admitted / SamePublicFields",
+        "delta": "1111"
+      }
+    ]
+  },
+  {
+    "id": "X01",
+    "title": "编码与互操作",
+    "task": "M0-08",
+    "snapshot": "合成清单和固定输入，依赖锁一致，无真实密钥。",
+    "evidence": "版本锁、输入与期望值",
+    "cases": [
+      {
+        "id": "X01.01",
+        "label": "上下文",
+        "change": "对照全部 9 份会话、域和权益",
+        "layer": "encoding",
+        "expect": "Equal",
+        "delta": "0000"
+      },
+      {
+        "id": "X01.02",
+        "label": "状态字",
+        "change": "7 个状态字与 4 组窗口",
+        "layer": "encoding",
+        "expect": "Equal",
+        "delta": "0000"
+      },
+      {
+        "id": "X01.03",
+        "label": "散列",
+        "change": "8 个标签、空树、首末叶、路径、承诺和 N",
+        "layer": "encoding",
+        "expect": "Equal",
+        "delta": "0000"
+      },
+      {
+        "id": "X01.04",
+        "label": "派生",
+        "change": "同源两套 HKDF、恢复和错配",
+        "layer": "encoding",
+        "expect": "Equal / MismatchRejected",
+        "delta": "0000"
+      },
+      {
+        "id": "X01.05",
+        "label": "接口",
+        "change": "验证两组公开信号与事件 ABI",
+        "layer": "encoding",
+        "expect": "Equal",
+        "delta": "0000"
+      },
+      {
+        "id": "X01.06",
+        "label": "清单",
+        "change": "拒绝无效配置和缺失字段",
+        "layer": "config",
+        "expect": "Rejected",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X02",
+    "title": "历史窗口独立淘汰",
+    "task": "M1-02",
+    "snapshot": "有效 H 与 A 各自从序号 5 开始，V 不变，独立追加。",
+    "evidence": "根、树实例和完整序号",
+    "cases": [
+      {
+        "id": "X02.01",
+        "label": "两树保留",
+        "change": "追加 63/63",
+        "layer": "state",
+        "expect": "Known",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.02",
+        "label": "H 过窗",
+        "change": "追加 64/63",
+        "layer": "state",
+        "expect": "UnknownHolderRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.03",
+        "label": "A 过窗",
+        "change": "追加 63/64",
+        "layer": "state",
+        "expect": "UnknownArchiveRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.04",
+        "label": "同时过窗",
+        "change": "追加 64/64",
+        "layer": "state",
+        "expect": "UnknownHolderRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.05",
+        "label": "未写",
+        "change": "序号 0 或未来序号",
+        "layer": "state",
+        "expect": "Unknown",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.06",
+        "label": "错树",
+        "change": "根来自另一实例",
+        "layer": "state",
+        "expect": "Unknown",
+        "delta": "0000"
+      },
+      {
+        "id": "X02.07",
+        "label": "槽回用",
+        "change": "仅环形下标一致，完整序号不同",
+        "layer": "state",
+        "expect": "Unknown",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X03",
+    "title": "撤销与原子性",
+    "task": "M1-05",
+    "snapshot": "同一经历两个版本，有空槽，签发方、代理均已配置。",
+    "evidence": "撤销表与两类掩码",
+    "cases": [
+      {
+        "id": "X03.01",
+        "label": "单版",
+        "change": "撤旧版，观察新版本",
+        "layer": "source",
+        "expect": "CurrentUnaffected",
+        "delta": "0000"
+      },
+      {
+        "id": "X03.02",
+        "label": "整项",
+        "change": "经旧版撤整项，再合法更正",
+        "layer": "source",
+        "expect": "StillRevoked",
+        "delta": "0000"
+      },
+      {
+        "id": "X03.03",
+        "label": "再更正",
+        "change": "仅撤当前单版，再合法更正",
+        "layer": "source",
+        "expect": "ReplacementEligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X03.04",
+        "label": "撤权",
+        "change": "移除代理后再撤单版",
+        "layer": "source",
+        "expect": "Unauthorized",
+        "delta": "0000"
+      },
+      {
+        "id": "X03.05",
+        "label": "同步失败",
+        "change": "模拟 V 写入失败",
+        "layer": "source",
+        "expect": "AtomicRollback",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X04",
+    "title": "容量与最坏销毁",
+    "task": "M1-07",
+    "snapshot": "每项各自准备最后一个可用位置，先成功写最后一项再独立尝试越界。",
+    "evidence": "小树全量及满树夹具分列",
+    "cases": [
+      {
+        "id": "X04.01",
+        "label": "空间",
+        "change": "注册第 5 个",
+        "layer": "source",
+        "expect": "NamespaceLimit",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.02",
+        "label": "槽位",
+        "change": "第 33 条追加",
+        "layer": "source",
+        "expect": "RecordLimitReached",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.03",
+        "label": "纠错",
+        "change": "第 33 条更正",
+        "layer": "source",
+        "expect": "RecordLimitReached",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.04",
+        "label": "登记",
+        "change": "第 65537 个绑定",
+        "layer": "source",
+        "expect": "HolderCapacity",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.05",
+        "label": "证号",
+        "change": "铸造证号 65537",
+        "layer": "source",
+        "expect": "TokenCapacity",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.06",
+        "label": "归档",
+        "change": "用隔离的树测试夹具直接测试越界下标 2097152",
+        "layer": "state",
+        "expect": "ArchiveCapacity",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.07",
+        "label": "销毁",
+        "change": "四空间均初始化，满载后执行 burn",
+        "layer": "source",
+        "expect": "AllInactive",
+        "delta": "0000"
+      },
+      {
+        "id": "X04.08",
+        "label": "失效",
+        "change": "从同一满载快照分别执行独立撤回、暂停、终局撤销、关使用",
+        "layer": "source",
+        "expect": "AvailableWithAuthority",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X05",
+    "title": "同步与分叉",
+    "task": "M1-06",
+    "snapshot": "空缓存重建到同一规范块，逐次恢复原始日志。",
+    "evidence": "检查点和差异清单",
+    "cases": [
+      {
+        "id": "X05.01",
+        "label": "完整",
+        "change": "完整按序日志",
+        "layer": "sync",
+        "expect": "AllHeadsMatch",
+        "delta": "0000"
+      },
+      {
+        "id": "X05.02",
+        "label": "同高异哈希",
+        "change": "切换到同高度新分支",
+        "layer": "sync",
+        "expect": "RewindAndReplay",
+        "delta": "0000"
+      },
+      {
+        "id": "X05.03",
+        "label": "日志缺失",
+        "change": "去掉中间事件",
+        "layer": "sync",
+        "expect": "StopAndResync",
+        "delta": "0000"
+      },
+      {
+        "id": "X05.04",
+        "label": "乱序",
+        "change": "序号和规范顺序矛盾",
+        "layer": "sync",
+        "expect": "StopAndResync",
+        "delta": "0000"
+      },
+      {
+        "id": "X05.05",
+        "label": "来源",
+        "change": "换事件发出者",
+        "layer": "sync",
+        "expect": "StopAndResync",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X06",
+    "title": "开通上下文",
+    "task": "M2-02",
+    "snapshot": "单次合法 HolderBind 样本，除重复场景外均使用未绑定快照。",
+    "evidence": "两信号测试及登记计数",
+    "cases": [
+      {
+        "id": "X06.01",
+        "label": "基线",
+        "change": "第一次登记",
+        "layer": "registry",
+        "expect": "OneLeaf",
+        "delta": "0000"
+      },
+      {
+        "id": "X06.02",
+        "label": "重复",
+        "change": "再登记一次",
+        "layer": "registry",
+        "expect": "AlreadyBound",
+        "delta": "0000"
+      },
+      {
+        "id": "X06.03",
+        "label": "账户",
+        "change": "保持原证明，仅改变账户",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X06.04",
+        "label": "登记表",
+        "change": "保持原证明，仅改变登记表",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X06.05",
+        "label": "链",
+        "change": "保持原证明，仅改变链",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X06.06",
+        "label": "C",
+        "change": "保持原证明，仅改变C",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X07",
+    "title": "门禁信号与证明点",
+    "task": "M2-05",
+    "snapshot": "直接验证同一份真实证明。测试合法会话替换时另接门禁。",
+    "evidence": "九项及格式反例",
+    "cases": [
+      {
+        "id": "X07.01",
+        "label": "nullifier",
+        "change": "只改变 nullifier",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.02",
+        "label": "holderRoot",
+        "change": "只改变 holderRoot",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.03",
+        "label": "archiveRoot",
+        "change": "只改变 archiveRoot",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.04",
+        "label": "validityRoot",
+        "change": "只改变 validityRoot",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.05",
+        "label": "policyTag",
+        "change": "只改变 policyTag",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.06",
+        "label": "scope",
+        "change": "只改变 scope",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.07",
+        "label": "threshold",
+        "change": "只改变 threshold",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.08",
+        "label": "deadline",
+        "change": "只改变 deadline",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.09",
+        "label": "sessionDigestField",
+        "change": "只改变 sessionDigestField",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.10",
+        "label": "标量",
+        "change": "非规范 Fr",
+        "layer": "verifier",
+        "expect": "RejectEncoding",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.11",
+        "label": "坐标",
+        "change": "非规范 Fp",
+        "layer": "verifier",
+        "expect": "RejectEncoding",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.12",
+        "label": "B 顺序",
+        "change": "逆置 Fp2 内顺序",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.13",
+        "label": "验证器",
+        "change": "换成另一套验证器",
+        "layer": "verifier",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      },
+      {
+        "id": "X07.14",
+        "label": "合法会话",
+        "change": "只换 nonce 后重签，使用原证明",
+        "layer": "gate",
+        "expect": "InvalidProof",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X08",
+    "title": "时效与开关",
+    "task": "M3-01",
+    "snapshot": "当前 12:00，截止 12:02，签名和观察快照均有效。期限对记录及空间各测试一次。",
+    "evidence": "时间点与状态前后值",
+    "cases": [
+      {
+        "id": "X08.01",
+        "label": "无限",
+        "change": "期限 0",
+        "layer": "wallet",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.02",
+        "label": "恰好",
+        "change": "期限 12:02:00",
+        "layer": "wallet",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.03",
+        "label": "早一秒",
+        "change": "期限 12:01:59",
+        "layer": "wallet",
+        "expect": "InsufficientRecords",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.04",
+        "label": "中途过期",
+        "change": "期限 12:01，v0.2 当前可用",
+        "layer": "wallet",
+        "expect": "InsufficientRecords",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.05",
+        "label": "截止当秒",
+        "change": "区块时间恰为 12:02:00",
+        "layer": "preflight",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.06",
+        "label": "超时",
+        "change": "仅推进时间至 12:02:01",
+        "layer": "gate",
+        "expect": "InvalidSession",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.07",
+        "label": "停更",
+        "change": "只关 updatesEnabled",
+        "layer": "preflight",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.08",
+        "label": "暂停",
+        "change": "只暂停，原包重投",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.09",
+        "label": "关使用",
+        "change": "只关 usesEnabled",
+        "layer": "gate",
+        "expect": "UsesDisabled",
+        "delta": "0000"
+      },
+      {
+        "id": "X08.10",
+        "label": "恢复使用",
+        "change": "重新启用且其他条件不变",
+        "layer": "preflight",
+        "expect": "Eligible",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X09",
+    "title": "预检与并发",
+    "task": "M3-05",
+    "snapshot": "足量合格账户，独立快照，记录每笔真实交易费用或标明模拟。",
+    "evidence": "真实交易与压力模拟分列",
+    "cases": [
+      {
+        "id": "X09.01",
+        "label": "共享 nonce",
+        "change": "两个不同的 N 使用同一挑战",
+        "layer": "terminal",
+        "expect": "OneWinner / SessionAlreadyUsed",
+        "delta": "1111"
+      },
+      {
+        "id": "X09.02",
+        "label": "多人",
+        "change": "每人独立挑战，每个参与者分别计差值",
+        "layer": "terminal",
+        "expect": "OnePerParticipant",
+        "delta": "1111"
+      },
+      {
+        "id": "X09.03",
+        "label": "插入撤回",
+        "change": "预检后、上链前撤回",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X09.04",
+        "label": "插入消费",
+        "change": "预检后另一入口先成功，观察败方",
+        "layer": "gate",
+        "expect": "AlreadyConsumed",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X10",
+    "title": "重组与放行",
+    "task": "M3-06",
+    "snapshot": "已有成功回执，基线从回执产生后开始。观察终端新增动作，重组差异单记。",
+    "evidence": "区块哈希与持久动作记录",
+    "cases": [
+      {
+        "id": "X10.01",
+        "label": "确认前",
+        "change": "达到确认级别前变为孤块",
+        "layer": "terminal",
+        "expect": "NoOpen",
+        "delta": "0000"
+      },
+      {
+        "id": "X10.02",
+        "label": "确认后",
+        "change": "已动作后发现孤块",
+        "layer": "terminal",
+        "expect": "ManualReview",
+        "delta": "0000"
+      },
+      {
+        "id": "X10.03",
+        "label": "错门",
+        "change": "另一入口接收回执",
+        "layer": "terminal",
+        "expect": "NoOpen",
+        "delta": "0000"
+      },
+      {
+        "id": "X10.04",
+        "label": "重投",
+        "change": "已持久化动作后重投",
+        "layer": "terminal",
+        "expect": "NoSecondOpen",
+        "delta": "0000"
+      },
+      {
+        "id": "X10.05",
+        "label": "重启",
+        "change": "重启后动作结果未知",
+        "layer": "terminal",
+        "expect": "ManualReview",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X11",
+    "title": "他人更新与排队",
+    "task": "M3-06",
+    "snapshot": "Alice 持当前证明排队，Bob 使用相同策略，历史根均未过窗。",
+    "evidence": "首轮成功率、重算及 P95",
+    "cases": [
+      {
+        "id": "X11.01",
+        "label": "仅追加",
+        "change": "Bob Append",
+        "layer": "preflight",
+        "expect": "Eligible",
+        "delta": "0000"
+      },
+      {
+        "id": "X11.02",
+        "label": "Initialize",
+        "change": "Bob Initialize 改变 V",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X11.03",
+        "label": "Correct",
+        "change": "Bob Correct 改变 V",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X11.04",
+        "label": "RevokeClaim",
+        "change": "Bob RevokeClaim 改变 V",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X12",
+    "title": "备份与更换设备",
+    "task": "M4-01",
+    "snapshot": "同一规范登记已存在，备份版本 1。",
+    "evidence": "去除秘密的恢复结果",
+    "cases": [
+      {
+        "id": "X12.01",
+        "label": "换设备",
+        "change": "以原材料恢复",
+        "layer": "wallet",
+        "expect": "SameCAndN",
+        "delta": "0000"
+      },
+      {
+        "id": "X12.02",
+        "label": "上下文",
+        "change": "更换链、登记表或账户，逐项单测",
+        "layer": "wallet",
+        "expect": "BindingMismatch",
+        "delta": "0000"
+      },
+      {
+        "id": "X12.03",
+        "label": "无备份",
+        "change": "丢失原材料",
+        "layer": "wallet",
+        "expect": "RecoveryUnavailable",
+        "delta": "0000"
+      },
+      {
+        "id": "X12.04",
+        "label": "已花费",
+        "change": "恢复后已消费",
+        "layer": "wallet",
+        "expect": "AlreadyConsumed",
+        "delta": "0000"
+      }
+    ]
+  },
+  {
+    "id": "X13",
+    "title": "手机离线与实测",
+    "task": "M4-04",
+    "snapshot": "预同步的有效挑战，手机负责本地出证，终端联网提交。",
+    "evidence": "设备、回执及分组原始数据",
+    "cases": [
+      {
+        "id": "X13.01",
+        "label": "在线",
+        "change": "网络正常",
+        "layer": "terminal",
+        "expect": "Admitted",
+        "delta": "1111"
+      },
+      {
+        "id": "X13.02",
+        "label": "离线",
+        "change": "仅手机断网",
+        "layer": "terminal",
+        "expect": "Admitted",
+        "delta": "1111"
+      },
+      {
+        "id": "X13.03",
+        "label": "窗内",
+        "change": "离线后归档追加 63 次",
+        "layer": "terminal",
+        "expect": "Admitted",
+        "delta": "1111"
+      },
+      {
+        "id": "X13.04",
+        "label": "过窗",
+        "change": "离线后归档追加 64 次",
+        "layer": "gate",
+        "expect": "UnknownArchiveRoot",
+        "delta": "0000"
+      },
+      {
+        "id": "X13.05",
+        "label": "实时根",
+        "change": "离线后实时根变化",
+        "layer": "gate",
+        "expect": "InvalidValidityRoot",
+        "delta": "0000"
+      }
+    ]
+  }
+]

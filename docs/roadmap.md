@@ -20,9 +20,19 @@ The [A/B walkthrough](../script/DemoV02.s.sol) demonstrates external withdrawal 
 
 ## v0.3 — Private presentations
 
-Implement a real proof relation and verifier. A presentation must connect recognized claims to the current accepted credential state, current local record status, external non-revocation dependencies, and one consistent subject. A holder's possession of unrelated valid claims is insufficient.
+The [M0 candidate](../spec/v03/README.md) defines an optional, independently versioned profile with a deployment schema, historical and current root rules, public signal order, recovery semantics and reproducible vectors. The [acceptance matrix](../spec/v03/acceptance.md) separates offline checks from end-to-end evidence. The ERC core remains unchanged.
 
-The profile also needs a current credential registry, lifecycle synchronization, witness delivery and refresh rules, and a defined privacy boundary. It must explain which identifiers, events, timing, and application interactions remain linkable.
+| Phase | Deliverable | Acceptance boundary |
+|---|---|---|
+| M0 | Encoding and interoperability candidate | Reproduce the vectors with `make v03-vectors` and review the same manifest across components. |
+| M1 | [Transactional state synchronization](v0.3-m1-state.zh-CN.md) | Run `make v03-state` to rebuild all three trees and check permissions, revocation, rollback, capacity and transaction costs. |
+| M2 | Holder binding and private admission | Verify real proofs locally and on chain, including per-signal substitutions. |
+| M3 | Two simulated entrances | Run the six scenarios with actual proofs, shared consumption and receipt checks. |
+| M4 | Mobile scanning | Measure proving, refresh, transaction cost, confirmation and recovery on real devices. |
+
+M1 uses a test fixture for binding and an in-memory public event journal. The next milestone is to implement the real proof relations and verifiers. A presentation must connect recognized claims to the current accepted credential state, current local record status, external non-revocation dependencies, and one consistent subject. A holder's possession of unrelated valid claims is insufficient.
+
+Future milestones must use those synchronized states for private selection, witness refresh and redemption. Measure which identifiers, events, timing, and application interactions remain linkable.
 
 Acceptance requires positive and negative proof tests plus measured proving and verification costs. A mock verifier or a public hash does not satisfy this milestone.
 

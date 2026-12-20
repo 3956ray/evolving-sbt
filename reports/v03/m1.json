@@ -1,0 +1,667 @@
+{
+  "profile": "ERC-8498 v0.3 M1 local state only",
+  "environment": {
+    "chainId": "31337",
+    "hardfork": "cancun",
+    "solc": "0.8.30",
+    "optimizerRuns": 200,
+    "gasLimit": "16777216",
+    "transactions": {
+      "v02": 161,
+      "v03": 164
+    },
+    "metric": "receipt.gasUsed",
+    "verifier": "BindingFixtureVerifier (test only)",
+    "admission": "legacy eligibility reads only"
+  },
+  "comparison": [
+    {
+      "name": "mint",
+      "v02": 77357,
+      "v03": 77505,
+      "delta": 148
+    },
+    {
+      "name": "initialize",
+      "v02": 161849,
+      "v03": 1978466,
+      "delta": 1816617
+    },
+    {
+      "name": "append.A",
+      "v02": 267611,
+      "v03": 2864361,
+      "delta": 2596750
+    },
+    {
+      "name": "append.B1",
+      "v02": 219133,
+      "v03": 2815820,
+      "delta": 2596687
+    },
+    {
+      "name": "correct.B2",
+      "v02": 241879,
+      "v03": 4295904,
+      "delta": 4054025
+    },
+    {
+      "name": "revoke.claim",
+      "v02": 97971,
+      "v03": 1597486,
+      "delta": 1499515
+    },
+    {
+      "name": "correct.B3",
+      "v02": 227502,
+      "v03": 4279423,
+      "delta": 4051921
+    },
+    {
+      "name": "suspend",
+      "v02": 99450,
+      "v03": 1606208,
+      "delta": 1506758
+    },
+    {
+      "name": "resume",
+      "v02": 99510,
+      "v03": 1606262,
+      "delta": 1506752
+    },
+    {
+      "name": "freeze",
+      "v02": 35054,
+      "v03": 42594,
+      "delta": 7540
+    },
+    {
+      "name": "revoke.experience",
+      "v02": 80899,
+      "v03": 1580394,
+      "delta": 1499495
+    },
+    {
+      "name": "disableUses",
+      "v02": 35197,
+      "v03": 42737,
+      "delta": 7540
+    },
+    {
+      "name": "enableUses",
+      "v02": 35209,
+      "v03": 42749,
+      "delta": 7540
+    },
+    {
+      "name": "burn.4x32",
+      "v02": 33940,
+      "v03": 6062890,
+      "delta": 6028950
+    },
+    {
+      "name": "other.mint",
+      "v02": 77357,
+      "v03": 77505,
+      "delta": 148
+    },
+    {
+      "name": "other.initialize",
+      "v02": 161849,
+      "v03": 1702824,
+      "delta": 1540975
+    },
+    {
+      "name": "other.append",
+      "v02": 267659,
+      "v03": 2864343,
+      "delta": 2596684
+    },
+    {
+      "name": "other.correct",
+      "v02": 239100,
+      "v03": 4291059,
+      "delta": 4051959
+    },
+    {
+      "name": "other.revoke.claim",
+      "v02": 97971,
+      "v03": 1597497,
+      "delta": 1499526
+    },
+    {
+      "name": "other.revoke.experience",
+      "v02": 80887,
+      "v03": 1580393,
+      "delta": 1499506
+    }
+  ],
+  "separate": {
+    "v02": [
+      {
+        "name": "deploy.EvolvingSBT",
+        "gas": 4115188,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "register",
+        "gas": 251463,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "deploy.ContributionRevocationRegistry",
+        "gas": 872503,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "activate",
+        "gas": 44705,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "deploy.ContributionAdmission",
+        "gas": 1744210,
+        "logs": 0,
+        "success": true
+      }
+    ],
+    "v03": [
+      {
+        "name": "deploy.PoseidonBN254",
+        "gas": 8388340,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "deploy.NamespaceFactory",
+        "gas": 3709158,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "deploy.EvolvingSBTV03",
+        "gas": 4730867,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "deploy.BindingFixtureVerifier",
+        "gas": 134535,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "deploy.HolderBindingRegistry",
+        "gas": 2776171,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "register",
+        "gas": 6653301,
+        "logs": 2,
+        "success": true
+      },
+      {
+        "name": "activate",
+        "gas": 59407,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "deploy.ContributionAdmission",
+        "gas": 1744271,
+        "logs": 0,
+        "success": true
+      },
+      {
+        "name": "bind.fixture",
+        "gas": 1491582,
+        "logs": 1,
+        "success": true
+      },
+      {
+        "name": "rollback.correct",
+        "gas": 3054358,
+        "logs": 0,
+        "success": false
+      },
+      {
+        "name": "other.bind.fixture",
+        "gas": 1491579,
+        "logs": 1,
+        "success": true
+      }
+    ]
+  },
+  "sizes": {
+    "PoseidonBN254": {
+      "initIncludingArguments": 38455,
+      "runtime": 16466,
+      "margin": 8110
+    },
+    "RoundConstants": {
+      "initIncludingArguments": 21878,
+      "runtime": 21761,
+      "margin": 2815
+    },
+    "NamespaceFactory": {
+      "initIncludingArguments": 32501,
+      "runtime": 15594,
+      "margin": 8982
+    },
+    "EvolvingSBTV03": {
+      "initIncludingArguments": 36994,
+      "runtime": 19935,
+      "margin": 4641
+    },
+    "HolderBindingRegistry": {
+      "initIncludingArguments": 21356,
+      "runtime": 3613,
+      "margin": 20963
+    },
+    "ZkNamespaceState": {
+      "initIncludingArguments": 9008,
+      "runtime": 7477,
+      "margin": 17099
+    },
+    "ContributionRevocationRegistryV03": {
+      "initIncludingArguments": 6362,
+      "runtime": 4919,
+      "margin": 19657
+    }
+  },
+  "burn": [
+    {
+      "space": 0,
+      "slots": 32,
+      "before": "0x4000000080000000c0000000000000001",
+      "after": "0x4000000080000000c0000000000000000",
+      "archiveUnchanged": true
+    },
+    {
+      "space": 1,
+      "slots": 32,
+      "before": "0xe27f6601",
+      "after": "0xe27f6600",
+      "archiveUnchanged": true
+    },
+    {
+      "space": 2,
+      "slots": 32,
+      "before": "0xe27f6601",
+      "after": "0xe27f6600",
+      "archiveUnchanged": true
+    },
+    {
+      "space": 3,
+      "slots": 32,
+      "before": "0xe27f6601",
+      "after": "0xe27f6600",
+      "archiveUnchanged": true
+    }
+  ],
+  "rollback": [
+    {
+      "name": "rollback.correct",
+      "before": "0x96aa2253b0ab0940ad630153ed40ae98ca446f5113dfbd82eea1c3eef643bc59",
+      "after": "0x96aa2253b0ab0940ad630153ed40ae98ca446f5113dfbd82eea1c3eef643bc59",
+      "logs": 0
+    }
+  ],
+  "writes": [
+    {
+      "name": "bind.fixture",
+      "changed": "H",
+      "sequenceHAV": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "mint",
+      "changed": "",
+      "sequenceHAV": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "initialize",
+      "changed": "V",
+      "sequenceHAV": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "append.A",
+      "changed": "A",
+      "sequenceHAV": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "append.B1",
+      "changed": "A",
+      "sequenceHAV": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "rollback.correct",
+      "changed": "",
+      "sequenceHAV": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "correct.B2",
+      "changed": "AV",
+      "sequenceHAV": [
+        1,
+        3,
+        2
+      ]
+    },
+    {
+      "name": "other.bind.fixture",
+      "changed": "H",
+      "sequenceHAV": [
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "name": "other.mint",
+      "changed": "",
+      "sequenceHAV": [
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "name": "other.initialize",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        3,
+        3
+      ]
+    },
+    {
+      "name": "other.append",
+      "changed": "A",
+      "sequenceHAV": [
+        2,
+        4,
+        3
+      ]
+    },
+    {
+      "name": "other.correct",
+      "changed": "AV",
+      "sequenceHAV": [
+        2,
+        5,
+        4
+      ]
+    },
+    {
+      "name": "other.revoke.claim",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        5,
+        5
+      ]
+    },
+    {
+      "name": "other.revoke.experience",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        5,
+        6
+      ]
+    },
+    {
+      "name": "revoke.claim",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        5,
+        7
+      ]
+    },
+    {
+      "name": "correct.B3",
+      "changed": "AV",
+      "sequenceHAV": [
+        2,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "suspend",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        6,
+        9
+      ]
+    },
+    {
+      "name": "resume",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        6,
+        10
+      ]
+    },
+    {
+      "name": "freeze",
+      "changed": "",
+      "sequenceHAV": [
+        2,
+        34,
+        10
+      ]
+    },
+    {
+      "name": "revoke.experience",
+      "changed": "V",
+      "sequenceHAV": [
+        2,
+        34,
+        11
+      ]
+    },
+    {
+      "name": "disableUses",
+      "changed": "",
+      "sequenceHAV": [
+        2,
+        34,
+        11
+      ]
+    },
+    {
+      "name": "enableUses",
+      "changed": "",
+      "sequenceHAV": [
+        2,
+        34,
+        11
+      ]
+    }
+  ],
+  "parity": [
+    {
+      "label": "A+B1",
+      "slots": [
+        0,
+        1
+      ],
+      "eligible": true,
+      "revision": 3,
+      "status": 1,
+      "count": 2
+    },
+    {
+      "label": "superseded",
+      "slots": [
+        0,
+        1
+      ],
+      "eligible": false,
+      "revision": 4,
+      "status": 1,
+      "count": 3
+    },
+    {
+      "label": "A+B2",
+      "slots": [
+        0,
+        2
+      ],
+      "eligible": true,
+      "revision": 4,
+      "status": 1,
+      "count": 3
+    },
+    {
+      "label": "duplicate",
+      "slots": [
+        0,
+        0
+      ],
+      "eligible": false,
+      "revision": 4,
+      "status": 1,
+      "count": 3
+    },
+    {
+      "label": "other account changed V",
+      "slots": [
+        0,
+        2
+      ],
+      "eligible": true,
+      "revision": 4,
+      "status": 1,
+      "count": 3
+    },
+    {
+      "label": "single version withdrawn",
+      "slots": [
+        0,
+        2
+      ],
+      "eligible": false,
+      "revision": 4,
+      "status": 1,
+      "count": 3
+    },
+    {
+      "label": "new version",
+      "slots": [
+        0,
+        3
+      ],
+      "eligible": true,
+      "revision": 5,
+      "status": 1,
+      "count": 4
+    },
+    {
+      "label": "suspended",
+      "slots": [
+        0
+      ],
+      "eligible": false,
+      "revision": 6,
+      "status": 2,
+      "count": 4
+    },
+    {
+      "label": "resumed",
+      "slots": [
+        0
+      ],
+      "eligible": true,
+      "revision": 7,
+      "status": 1,
+      "count": 4
+    },
+    {
+      "label": "frozen at 32",
+      "slots": [
+        0,
+        3
+      ],
+      "eligible": true,
+      "revision": 35,
+      "status": 1,
+      "count": 32
+    },
+    {
+      "label": "via B1, replacement excluded",
+      "slots": [
+        0,
+        3
+      ],
+      "eligible": false,
+      "revision": 35,
+      "status": 1,
+      "count": 32
+    },
+    {
+      "label": "A alone",
+      "slots": [
+        0
+      ],
+      "eligible": true,
+      "revision": 35,
+      "status": 1,
+      "count": 32
+    },
+    {
+      "label": "uses disabled",
+      "slots": [
+        0
+      ],
+      "eligible": false,
+      "revision": 35,
+      "status": 1,
+      "count": 32
+    },
+    {
+      "label": "uses restored",
+      "slots": [
+        0
+      ],
+      "eligible": true,
+      "revision": 35,
+      "status": 1,
+      "count": 32
+    }
+  ]
+}

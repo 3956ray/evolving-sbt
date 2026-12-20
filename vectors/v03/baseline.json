@@ -1,0 +1,484 @@
+{
+  "name": "ERC-8498 Private Admission",
+  "version": "v0.3-M0-candidate.1",
+  "purpose": "Offline encoding fixtures, not signatures, deployed contracts, Poseidon outputs or Groth16 proofs.",
+  "conventions": {
+    "abi": "abi.encode of the declared types, not packed",
+    "toField": "uint256(keccakDigest) >> 8",
+    "numeric": "Large unsigned integers are decimal strings or exact fixed-width hexadecimal. Time is in Unix seconds.",
+    "usage": "Independent local examples. Repeated nonces isolate field changes and are not a live issuance sequence.",
+    "bindingContext": "uint256 chainId,address registry,address holder",
+    "policyTag": "uint256 chainId,address credential,bytes32 namespace,bytes32 policyId",
+    "scope": "uint256 chainId,address admissionContract,bytes32 eventId,bytes32 benefitId",
+    "expectedN": "The same-key equality column is an expected relation for M2, not a measured nullifier."
+  },
+  "baseContext": {
+    "chainId": 31337,
+    "credential": "0x1111111111111111111111111111111111111111",
+    "registry": "0x2222222222222222222222222222222222222222",
+    "holder": "0x3333333333333333333333333333333333333333",
+    "admissionContract": "0x4444444444444444444444444444444444444444",
+    "namespace": "0x0000000000000000000000000000000000000000000000000000000000000101",
+    "policyId": "0x0000000000000000000000000000000000000000000000000000000000000202"
+  },
+  "eip712": {
+    "types": {
+      "EIP712Domain": [
+        {
+          "type": "string",
+          "name": "name"
+        },
+        {
+          "type": "string",
+          "name": "version"
+        },
+        {
+          "type": "uint256",
+          "name": "chainId"
+        },
+        {
+          "type": "address",
+          "name": "verifyingContract"
+        }
+      ],
+      "Session": [
+        {
+          "type": "bytes32",
+          "name": "eventId"
+        },
+        {
+          "type": "bytes32",
+          "name": "benefitId"
+        },
+        {
+          "type": "bytes32",
+          "name": "entranceId"
+        },
+        {
+          "type": "address",
+          "name": "relayer"
+        },
+        {
+          "type": "bytes16",
+          "name": "nonce"
+        },
+        {
+          "type": "uint64",
+          "name": "deadline"
+        }
+      ]
+    },
+    "primaryType": "Session",
+    "typeStrings": {
+      "domain": "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+      "session": "Session(bytes32 eventId,bytes32 benefitId,bytes32 entranceId,address relayer,bytes16 nonce,uint64 deadline)"
+    },
+    "hashes": {
+      "EIP712Domain": "0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f",
+      "Session": "0xc1c7c1fa0923ae31b4c617036f469e1def74cfc820082a6a5b7e09149e295664",
+      "name": "0x8fbd538215cc95fd1b8bf62e336ab34290d088c7b83ef7bd4923fde36020578f",
+      "version": "0xc89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6"
+    }
+  },
+  "publicSignalOrder": {
+    "HolderBind": [
+      "C",
+      "bindingContext"
+    ],
+    "PrivateAdmission": [
+      "nullifier",
+      "holderRoot",
+      "archiveRoot",
+      "validityRoot",
+      "policyTag",
+      "scope",
+      "threshold",
+      "deadline",
+      "sessionDigestField"
+    ]
+  },
+  "sessions": [
+    {
+      "id": "north",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x5d0aa3191a04f40d1c939f62475d5905dfc51065b3989a2926bd64a0c9df3f9a",
+        "scope": "164390191602675424866421694750409052363859930724320449501525699868282707775",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0x44da66bf8c8346e7e64e550b4176d1106a4df45a682f058bee2b97e93e8f29a1",
+        "sessionDigest": "0x90144cb23b81a843e79597b3157db74c1fae326e7804ff8f875e5a8d033d6840",
+        "sessionDigestField": "254566079981037318633852499383554709453916996251707598095923733276318186856"
+      },
+      "sameScopeAsNorth": true,
+      "sameNullifierExpectedWithSameKey": true
+    },
+    {
+      "id": "south",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000031",
+        "relayer": "0x6666666666666666666666666666666666666666",
+        "nonce": "0x00000000000000000000000000000072",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x5d0aa3191a04f40d1c939f62475d5905dfc51065b3989a2926bd64a0c9df3f9a",
+        "scope": "164390191602675424866421694750409052363859930724320449501525699868282707775",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0xecd0e46f39cd614be258a02e7ed5871af984109267e7e61066b1d0c201f1f509",
+        "sessionDigest": "0xb39a709312431a62db3f7d67afe0e8ea09d6163c7f7899786db5c620452154c8",
+        "sessionDigestField": "317331528535182738953747347098646819496250197003263319258274863375544820052"
+      },
+      "sameScopeAsNorth": true,
+      "sameNullifierExpectedWithSameKey": true
+    },
+    {
+      "id": "nonceOnly",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x00000000000000000000000000000073",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x5d0aa3191a04f40d1c939f62475d5905dfc51065b3989a2926bd64a0c9df3f9a",
+        "scope": "164390191602675424866421694750409052363859930724320449501525699868282707775",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0x6c6b0ceb44c4a5c3ba9fc60aca207647b046fba4d3bd42c3fc322b4cdd0ca4a5",
+        "sessionDigest": "0x3252915a49b73f62d9bf61115373d7246140f2b529f3eddaaba16a54d8c7ebb8",
+        "sessionDigestField": "88912215140053955437081371697642236106041818689476851686614010991910373355"
+      },
+      "sameScopeAsNorth": true,
+      "sameNullifierExpectedWithSameKey": true
+    },
+    {
+      "id": "relayerOnly",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x6666666666666666666666666666666666666666",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x5d0aa3191a04f40d1c939f62475d5905dfc51065b3989a2926bd64a0c9df3f9a",
+        "scope": "164390191602675424866421694750409052363859930724320449501525699868282707775",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0x398902472241e3deae25118fcca32658f96a80f3465b9b0d62e8a2a6d2cbb354",
+        "sessionDigest": "0xa91afe82087c6436ee0833a9a4a45cda082a664b793fe5aac9e23f958988202a",
+        "sessionDigestField": "298783460873105778022171850114637567390853260276029136059006059448837441568"
+      },
+      "sameScopeAsNorth": true,
+      "sameNullifierExpectedWithSameKey": true
+    },
+    {
+      "id": "deadlineOnly",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000121
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x5d0aa3191a04f40d1c939f62475d5905dfc51065b3989a2926bd64a0c9df3f9a",
+        "scope": "164390191602675424866421694750409052363859930724320449501525699868282707775",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0xc46d5fc0f881d612656eecf7a3c6ae9092bcb8cc06d1374d3951d00e2ad084f8",
+        "sessionDigest": "0xef1ff192cf47b3bea4b7f8d9af85859242f00cb26fa5c37c96d431399e868acf",
+        "sessionDigestField": "422496915426795810879647143612950473206774314665444068648869247066520323722"
+      },
+      "sameScopeAsNorth": true,
+      "sameNullifierExpectedWithSameKey": true
+    },
+    {
+      "id": "newEvent",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000011",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x10c5fa68df7369c38e6d992f28f35f8d393d8d0677e93c60c60fd0656e1a561a",
+        "scope": "29635948097839352365810717634741356278682352306526046319623167158818576982",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0xedc9f5c41c5d9319a4b3a6a0f86c4314c3b5f2d7386b39fbbae8ebe995f0f767",
+        "sessionDigest": "0xadea766aee0b1500b4c12225c46f7eb748ca64b50accb6b980be5786c03b250e",
+        "sessionDigestField": "307282743386544450902275647323244079797220210067958965684883441316609932069"
+      },
+      "sameScopeAsNorth": false,
+      "sameNullifierExpectedWithSameKey": false
+    },
+    {
+      "id": "newBenefit",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000021",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0xf8f81180578d1ee88ac60a21349058692868376b87b20430512f87c791882f2e",
+        "scope": "439890176994126545093082134090723472717269346459709650577518847394736867375",
+        "domainSeparator": "0x2fe10f09aa426744845a33d30742f3b0944d8b7ae6268562858f253857bc9ae7",
+        "structHash": "0x6838e19aaa0179d739ea25f861e79f8722475b1839c824169439a48eaa30c0ba",
+        "sessionDigest": "0x54b752864a9a659953c16fe54341a3d6dd8ada24ed70fff3b29f9f77aca42031",
+        "sessionDigestField": "149680397881010687313328479004887702855874892839327903713384507316487627808"
+      },
+      "sameScopeAsNorth": false,
+      "sameNullifierExpectedWithSameKey": false
+    },
+    {
+      "id": "newContract",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31337,
+        "verifyingContract": "0x7777777777777777777777777777777777777777"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x7ae754003bd6faa5543ba4072deb0ae97ad8b0af48a07cd16a2edbff5319dbfa",
+        "bindingContext": "217151909969208199389051679158510310565522531014801798421864672632448948699",
+        "policyHash": "0x3d730ece3dbe913539f2bf5a2a10f431654a5dd94f7c51841d7c1e85fd829034",
+        "policyTag": "108571770940347956984289517572336230333897869290780745468846717210139132560",
+        "scopeHash": "0x120c66bcd08f5bdb81f1ed64d0acd8aabb867681192277cd3a279ba2c8989857",
+        "scope": "31888837921239893471559033566021637795106185404801264361328328430821349528",
+        "domainSeparator": "0xa60d7934e5b6a13fb47285f3dda226f8fa3a801e2c03472a7873f450259dfafe",
+        "structHash": "0x44da66bf8c8346e7e64e550b4176d1106a4df45a682f058bee2b97e93e8f29a1",
+        "sessionDigest": "0x43810b822c3422494970990224d320d65b2617b691e03878ea6b4d4c33b3bf52",
+        "sessionDigestField": "119269388887083314507414695661191714381190905008113165284678190125945172927"
+      },
+      "sameScopeAsNorth": false,
+      "sameNullifierExpectedWithSameKey": false
+    },
+    {
+      "id": "newChain",
+      "domain": {
+        "name": "PrivateContributionAdmission",
+        "version": "1",
+        "chainId": 31338,
+        "verifyingContract": "0x4444444444444444444444444444444444444444"
+      },
+      "message": {
+        "eventId": "0x0000000000000000000000000000000000000000000000000000000000000010",
+        "benefitId": "0x0000000000000000000000000000000000000000000000000000000000000020",
+        "entranceId": "0x0000000000000000000000000000000000000000000000000000000000000030",
+        "relayer": "0x5555555555555555555555555555555555555555",
+        "nonce": "0x0102030405060708090a0b0c0d0e0f10",
+        "deadline": 2000000120
+      },
+      "expected": {
+        "bindContextHash": "0x5ba582782f50937ba9311b95ba52f289075699f4a478440903effde671003c40",
+        "bindingContext": "161925388492059306185219091772785357749698342296892031489601475666034884668",
+        "policyHash": "0x2af7ec598d822768cd4ea32a916a82e14fe43b4fbe9e6fb73820321d1a3b1f1e",
+        "policyTag": "75918680046770002118606999912447780363503582986874893012879290220347538207",
+        "scopeHash": "0x6152972cac7ec08721122d2e02c8d4041c1613c85ea694960bf1c8fd75627ca9",
+        "scope": "171954184140588058038554344763679790779744618105492024758845762346044187260",
+        "domainSeparator": "0x045befb3d9a82df20dc7dff82696142d2160f31de4211b57b31d6d2be90bb8ed",
+        "structHash": "0x44da66bf8c8346e7e64e550b4176d1106a4df45a682f058bee2b97e93e8f29a1",
+        "sessionDigest": "0x46a645e99a02346779f62c841246a1da3f54e4c5d346bac2e6a578824f77892d",
+        "sessionDigestField": "124826869265493597106994771336962918562143953591113130174440516738536667017"
+      },
+      "sameScopeAsNorth": false,
+      "sameNullifierExpectedWithSameKey": false
+    }
+  ],
+  "statusWords": [
+    {
+      "id": "active",
+      "active": 1,
+      "namespaceValidUntil": "0",
+      "supersededMask": "0x00000000",
+      "revokedClaimMask": "0x00000000",
+      "revokedExpMask": "0x00000000",
+      "statusWordDecimal": "1",
+      "statusWordHex": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    {
+      "id": "endAtDeadline",
+      "active": 1,
+      "namespaceValidUntil": "2000000120",
+      "supersededMask": "0x00000000",
+      "revokedClaimMask": "0x00000000",
+      "revokedExpMask": "0x00000000",
+      "statusWordDecimal": "4000000241",
+      "statusWordHex": "0x00000000000000000000000000000000000000000000000000000000ee6b28f1"
+    },
+    {
+      "id": "A_B31",
+      "active": 1,
+      "namespaceValidUntil": "0",
+      "supersededMask": "0x7ffffffe",
+      "revokedClaimMask": "0x00000000",
+      "revokedExpMask": "0x00000000",
+      "statusWordDecimal": "79228162440477361298705743873",
+      "statusWordHex": "0x0000000000000000000000000000000000000000fffffffc0000000000000001"
+    },
+    {
+      "id": "A_B31_withdrawB",
+      "active": 1,
+      "namespaceValidUntil": "0",
+      "supersededMask": "0x7ffffffe",
+      "revokedClaimMask": "0x00000000",
+      "revokedExpMask": "0x00000002",
+      "statusWordDecimal": "1361129467762982016293975791025778589697",
+      "statusWordHex": "0x0000000000000000000000000000000400000000fffffffc0000000000000001"
+    },
+    {
+      "id": "A_B31_withdrawB31",
+      "active": 1,
+      "namespaceValidUntil": "0",
+      "supersededMask": "0x7ffffffe",
+      "revokedClaimMask": "0x80000000",
+      "revokedExpMask": "0x00000000",
+      "statusWordDecimal": "340282367000166625903851968730473955329",
+      "statusWordHex": "0x0000000000000000000000000000000100000000fffffffc0000000000000001"
+    },
+    {
+      "id": "suspended",
+      "active": 0,
+      "namespaceValidUntil": "0",
+      "supersededMask": "0x7ffffffe",
+      "revokedClaimMask": "0x00000000",
+      "revokedExpMask": "0x00000000",
+      "statusWordDecimal": "79228162440477361298705743872",
+      "statusWordHex": "0x0000000000000000000000000000000000000000fffffffc0000000000000000"
+    },
+    {
+      "id": "allBits",
+      "active": 1,
+      "namespaceValidUntil": "18446744073709551615",
+      "supersededMask": "0xffffffff",
+      "revokedClaimMask": "0xffffffff",
+      "revokedExpMask": "0xffffffff",
+      "statusWordDecimal": "2923003274661805836407369665432566039311865085951",
+      "statusWordHex": "0x000000000000000000000001ffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
+  "historicalWindows": [
+    {
+      "holderFurtherWrites": 63,
+      "archiveFurtherWrites": 63,
+      "holderAccepted": true,
+      "archiveAccepted": true,
+      "expectedFirstResult": "acceptHistoricalRoots"
+    },
+    {
+      "holderFurtherWrites": 64,
+      "archiveFurtherWrites": 63,
+      "holderAccepted": false,
+      "archiveAccepted": true,
+      "expectedFirstResult": "UnknownHolderRoot"
+    },
+    {
+      "holderFurtherWrites": 63,
+      "archiveFurtherWrites": 64,
+      "holderAccepted": true,
+      "archiveAccepted": false,
+      "expectedFirstResult": "UnknownArchiveRoot"
+    },
+    {
+      "holderFurtherWrites": 64,
+      "archiveFurtherWrites": 64,
+      "holderAccepted": false,
+      "archiveAccepted": false,
+      "expectedFirstResult": "UnknownHolderRoot"
+    }
+  ],
+  "scopeOfChecks": "Digest, field encodings, bit packing and window arithmetic only. Proof, privacy and transaction outcomes require M1 to M4."
+}
